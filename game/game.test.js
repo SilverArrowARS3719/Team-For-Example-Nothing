@@ -4,7 +4,7 @@ import { characters } from '../brain/characters.js';
 import { createBrain, emptyData } from '../brain/brain.js';
 import { askFake } from '../brain/ai.js';
 import { character, drawAvatar, options, shuffle } from './avatar.js';
-import { positionsAt, newConversations, onPath, walkTo, beside } from './town.js';
+import { positionsAt, newConversations, onPath, walkTo, beside, makeRoom } from './town.js';
 
 test('a saved character keeps its name and look and rejects invalid choices', () => {
   const saved = { ...character(), name: '  Jamie  ', skin: 3, hair: 2, outfit: 1, accessory: 2 };
@@ -114,16 +114,28 @@ test('all nine residents move and keep their feet on the paths', () => {
     for (const id of ids) {
       const { x, y } = positions[id];
       for (const other of ids) {
-        if (other !== id) assert.ok(Math.hypot(positions[other].x - x, positions[other].y - y) >= 24, id + ' overlaps ' + other);
+        if (other !== id) assert.ok(Math.hypot(positions[other].x - x, positions[other].y - y) >= 40, id + ' overlaps ' + other);
       }
       assert.ok(x >= 80 && x <= 880 && y >= 64 && y <= 585);
-      assert.ok((x >= 436 && x <= 524) || (y >= 248 && y <= 288) || y >= 557, id);
+      assert.deepEqual(onPath(x, y), positions[id], id);
       assert.ok(Math.hypot(previous[id].x - x, previous[id].y - y) < 12, id);
       if (Math.hypot(start[id].x - x, start[id].y - y) > 50) moved.add(id);
     }
     previous = positions;
   }
   assert.equal(moved.size, 9);
+});
+
+test('two walkers meeting head-on step around one another and continue', () => {
+  const pair = { lim: { x: 110, y: 565 }, tan: { x: 310, y: 565 } };
+  for (let frame = 0; frame < 120; frame++) {
+    pair.lim = walkTo(pair.lim, { x: 310, y: 565 }, 3);
+    pair.tan = walkTo(pair.tan, { x: 110, y: 565 }, 3);
+    makeRoom(pair);
+    assert.ok(Math.hypot(pair.lim.x - pair.tan.x, pair.lim.y - pair.tan.y) >= 40);
+  }
+  assert.equal(pair.lim.x, 310);
+  assert.equal(pair.tan.x, 110);
 });
 
 test('a single whisper from any starting resident can reach the whole town in two minutes', async () => {

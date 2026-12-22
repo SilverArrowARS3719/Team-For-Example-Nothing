@@ -1,8 +1,8 @@
 // Waypoints are [seconds, x, y] at the resident's feet in a 960 × 600 scene.
 const circuit = [
-  [0, 233, 277], [6, 233, 277], [10, 430, 250], [12, 530, 250], [16, 727, 277], [22, 727, 277],
-  [25, 465, 287], [29, 465, 557], [32, 727, 576], [38, 727, 576],
-  [42, 530, 585], [44, 430, 585], [48, 233, 576], [54, 233, 576], [57, 495, 557], [61, 495, 287], [64, 233, 277],
+  [0, 233, 277], [6, 233, 277], [10, 430, 248], [12, 530, 248], [16, 727, 277], [22, 727, 277],
+  [25, 465, 292], [29, 465, 544], [30, 555, 544], [32, 727, 576], [38, 727, 576],
+  [42, 530, 585], [44, 430, 585], [48, 233, 576], [54, 233, 576], [56, 405, 544], [57, 495, 544], [61, 495, 292], [64, 233, 277],
 ];
 
 function walk(seconds, route) {
@@ -39,12 +39,46 @@ export function positionsAt(ms) {
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const crossing = x => clamp(x, 445, 515);
-const row = y => y >= 555 ? 2 : y >= 244 && y <= 293 ? 1 : 0;
+const row = y => y >= 544 ? 2 : y >= 244 && y <= 293 ? 1 : 0;
 
 export function onPath(x, y) {
   const vertical = { x: crossing(x), y: clamp(y, 144, 586) };
-  const horizontal = { x: clamp(x, 48, 912), y: y < 424 ? clamp(y, 244, 293) : clamp(y, 555, 586) };
+  const horizontal = { x: clamp(x, 48, 912), y: y < 424 ? clamp(y, 244, 293) : clamp(y, 544, 586) };
   return distance({ x, y }, vertical) < distance({ x, y }, horizontal) ? vertical : horizontal;
+}
+
+export const SPACE = 41; // Foot spacing leaves neighbours inside the 64 px chat range.
+
+// Keep everyone on the path and give the speaker or pursuer first choice of space.
+export function makeRoom(people, player, priority) {
+  const points = Object.values(people);
+  if (player) points.push(player);
+  const held = people[priority];
+  for (let pass = 0; pass < 20; pass++) {
+    let clear = true;
+    for (let i = 1; i < points.length; i++) {
+      const a = points[i];
+      for (let j = 0; j < i; j++) {
+        const b = points[j];
+        const dx = a.x - b.x, dy = a.y - b.y;
+        const d = Math.sqrt(dx * dx + dy * dy);
+        if (d >= SPACE - 0.01) continue;
+        clear = false;
+        // Let both yield if one gets pinned against a kerb.
+        let share = 0.5;
+        if (pass < 5 && held) {
+          if (a === held) share = 0;
+          if (b === held) share = 1;
+        }
+        // On a head-on course, add a sideways step to break the tie.
+        const x = (dx === 0 ? 0.5 : dx / d) * (SPACE - d);
+        const y = (dy === 0 ? 0.5 : dy / d) * (SPACE - d);
+        if (share) Object.assign(a, onPath(a.x + x * share, a.y + y * share));
+        if (share < 1) Object.assign(b, onPath(b.x - x * (1 - share), b.y - y * (1 - share)));
+      }
+    }
+    if (clear) break;
+  }
 }
 
 export function walkTo(feet, goal, step) {

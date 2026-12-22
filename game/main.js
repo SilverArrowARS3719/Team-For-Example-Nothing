@@ -41,6 +41,7 @@ let nextClock = 0;
 let host = !shared;
 let sending = false;
 let feet = { x: 480, y: 156 };
+let playerPosition = feet;
 let destination, pending, drawStep, ownBubble;
 let pose = 0;
 const keys = new Set();
@@ -384,18 +385,7 @@ function movePlayer(positions, time, delta) {
     if (arrived) destination = null;
   }
   const moving = before.x !== feet.x || before.y !== feet.y;
-  if (moving) {
-    you.style.left = feet.x / 960 * 100 + '%';
-    you.style.top = feet.y / 600 * 100 + '%';
-  }
-  if (arrived && pending) {
-    const whisper = pending;
-    pending = null;
-    you.classList.toggle('left', positions[whisper.characterId].x < feet.x);
-    deliver(whisper);
-  } else if (feet.x !== before.x) {
-    you.classList.toggle('left', feet.x < before.x);
-  }
+  if (feet.x !== before.x) you.classList.toggle('left', feet.x < before.x);
   const next = moving && !arrived ? [0, 1, 0, -1][Math.floor(time / (pursuit() ? 74 : 115)) % 4] : 0;
   if (next !== pose) {
     pose = next;
@@ -425,7 +415,7 @@ function changePhase(now) {
     keys.clear();
     byId('alert').hidden = true;
     request('finish', { roundId: round.id }).catch(() => {}); // The brain also expires the round on its own.
-    const report = () => reward(newspaper(round, feet, names));
+    const report = () => reward(newspaper(round, playerPosition, names));
     if (round.phase === 'caught') showCatch(report);
     else report();
   }
@@ -435,6 +425,7 @@ byId('again').onclick = () => {
   byId('paper').close();
   round = null;
   feet = { x: 480, y: 156 };
+  playerPosition = feet;
   people = positionsAt(Date.now());
   you.style.left = '50%';
   you.style.top = '26%';
@@ -458,11 +449,16 @@ byId('again').onclick = () => {
 function update(time, delta) {
   const now = Date.now();
   if (ended()) return;
-  if (!round) people = watching ?? positionsAt(now);
-  else {
-    people = moveTown(round, people, now, Math.min(delta, 60), feet, ownBubble?.dataset.listener);
+  const before = playerPosition;
+  movePlayer(people, time, delta);
+  // A passing neighbour can make us sidestep without dragging our destination along.
+  playerPosition = { ...feet };
+  people = watching ?? moveTown(round, people, now, Math.min(delta, 60), you.hidden ? null : playerPosition, ownBubble?.dataset.listener);
+  if (before.x !== playerPosition.x) you.style.left = playerPosition.x / 960 * 100 + '%';
+  if (before.y !== playerPosition.y) you.style.top = playerPosition.y / 600 * 100 + '%';
+  if (round) {
     const previous = round.phase;
-    advance(round, now, Math.hypot(people.raj.x - feet.x, people.raj.y - feet.y));
+    advance(round, now, Math.hypot(people.raj.x - playerPosition.x, people.raj.y - playerPosition.y));
     if (round.phase !== previous) changePhase(now);
     if (ended()) return;
     if (now >= nextClock) {
@@ -470,12 +466,21 @@ function update(time, delta) {
       clock(round, now);
     }
   }
-  const before = feet;
-  movePlayer(people, time, delta);
+  // A moving listener can keep shifting the exact target while already in earshot.
+  if (pending && !document.querySelector('dialog[open]')) {
+    const listener = people[pending.characterId];
+    if (Math.hypot(playerPosition.x - listener.x, playerPosition.y - listener.y) <= 56) {
+      const whisper = pending;
+      pending = null;
+      feet = playerPosition;
+      you.classList.toggle('left', listener.x < feet.x);
+      deliver(whisper);
+    }
+  }
   const animated = pursuit() && !reducedMotion.matches;
   if (pursuit()) tracks.clear();
   if (animated) {
-    sprintTrail(tracks, time, before, feet, 0xffd033);
+    sprintTrail(tracks, time, before, playerPosition, 0xffd033);
     sprintTrail(tracks, time, actors.get('raj'), people.raj, 0xf6372e);
   }
   for (const [id, actor] of actors) {
@@ -487,8 +492,8 @@ function update(time, delta) {
     actor.x = x;
     actor.y = y;
     if (x !== sprite.x) sprite.flipX = x < sprite.x;
-    if (!moving) sprite.flipX = ownBubble?.dataset.listener === id ? feet.x < x : x === 233 || x === 780;
-    if (guard && !moving) sprite.flipX = feet.x < x;
+    if (!moving) sprite.flipX = ownBubble?.dataset.listener === id ? playerPosition.x < x : x === 233 || x === 780;
+    if (guard && !moving) sprite.flipX = playerPosition.x < x;
     const step = moving ? [0, 9, 0, 18][Math.floor(now / (guard ? 72 : surprised ? 88 : 145) + column) % 4] : 0;
     const bounce = guard && animated ? Math.abs(Math.sin(time / 46)) * (moving ? 5 : 3) : 0;
     sprite.setPosition(x, y - bounce).setDepth(guard ? 650 : y).setFrame(column + step);
@@ -505,7 +510,7 @@ function update(time, delta) {
   const { clientWidth: width, clientHeight: height } = map;
   for (const tag of map.querySelectorAll('#marker, #name-tag, .name, .bubble')) {
     if (tag.hidden) continue;
-    const { x, y } = tag.dataset.who === 'you' ? feet : people[tag.dataset.who ?? selected];
+    const { x, y } = tag.dataset.who === 'you' ? playerPosition : people[tag.dataset.who ?? selected];
     const left = x / 960 * width;
     const edge = tag.offsetWidth / 2 + 6;
     const centre = Math.max(edge, Math.min(width - edge, left));
