@@ -1,3 +1,5 @@
+import { request, shared } from './connection.js';
+import { showCatch, sprintTrail } from './effects.js';
 import { beside, newConversations, onPath, positionsAt, walkTo } from './town.js';
 import { setupCharacter } from './creator.js';
 import { missions, startRound, observe, advance, talk, moveTown } from './round.js';
@@ -16,8 +18,10 @@ const speeches = byId('speeches');
 const status = byId('status');
 const fresh = newConversations();
 const actors = new Map();
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+let tracks;
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
-const entered = new URLSearchParams(location.search).has('watch') ? null : setupCharacter();
+const entered = shared && new URLSearchParams(location.search).has('watch') ? null : setupCharacter();
 
 let selected = 'mei';
 let mission = 0;
@@ -27,7 +31,7 @@ let watching;
 const names = {};
 let reward;
 let nextClock = 0;
-let host = false;
+let host = !shared;
 let sending = false;
 let feet = { x: 480, y: 156 };
 let destination, pending, drawStep, ownBubble;
@@ -100,18 +104,6 @@ function choose(id) {
   for (const [key, actor] of actors) actor.button.setAttribute('aria-pressed', key === id);
   updateSend();
   marker.hidden = false;
-}
-
-async function request(path, data) {
-  const response = await fetch('http://127.0.0.1:3001/' + path, {
-    signal: AbortSignal.timeout(4000),
-    method: data ? 'POST' : 'GET',
-    headers: data && { 'Content-Type': 'application/json' },
-    body: JSON.stringify(data),
-  });
-  const body = await response.json();
-  if (!response.ok) throw new Error(body.error);
-  return body;
 }
 
 function approach(action) {
@@ -289,6 +281,7 @@ async function poll() {
 function create() {
   this.cameras.main.setZoom(zoom).centerOn(480, 300);
   this.add.image(480, 300, 'town').setDisplaySize(960, 600);
+  tracks = this.add.graphics().setDepth(2);
   entered?.then(player => {
     drawStep = player.drawStep;
     reward = player.reward;
@@ -340,7 +333,7 @@ function create() {
 
 // A lock lasts until pagehide, including when Back puts this page into the cache.
 window.addEventListener('pageshow', async () => {
-  if (!entered) return;
+  if (!shared || !entered) return;
   const hidden = new Promise(resolve => window.addEventListener('pagehide', () => resolve(false), { once: true }));
   if (!await Promise.race([entered, hidden])) return;
   if (!navigator.locks) {
@@ -387,7 +380,7 @@ function movePlayer(positions, time, delta) {
   } else if (feet.x !== before.x) {
     you.classList.toggle('left', feet.x < before.x);
   }
-  const next = moving && !arrived ? [0, 1, 0, -1][Math.floor(time / 115) % 4] : 0;
+  const next = moving && !arrived ? [0, 1, 0, -1][Math.floor(time / (pursuit() ? 74 : 115)) % 4] : 0;
   if (next !== pose) {
     pose = next;
     drawStep(pose);
@@ -402,6 +395,7 @@ function silence() {
 
 function changePhase(now) {
   map.classList.toggle('pursuit', pursuit());
+  tracks.clear();
   if (pursuit() || ended()) {
     for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
     silence();
@@ -414,8 +408,10 @@ function changePhase(now) {
   if (ended()) {
     keys.clear();
     byId('alert').hidden = true;
-    reward(newspaper(round, feet, names));
     request('finish', { roundId: round.id }).catch(() => {}); // The brain also expires the round on its own.
+    const report = () => reward(newspaper(round, feet, names));
+    if (round.phase === 'caught') showCatch(report);
+    else report();
   }
 }
 
@@ -458,22 +454,35 @@ function update(time, delta) {
       clock(round, now);
     }
   }
+  const before = feet;
   movePlayer(people, time, delta);
+  const animated = pursuit() && !reducedMotion.matches;
+  if (pursuit()) tracks.clear();
+  if (animated) {
+    sprintTrail(tracks, time, before, feet, 0xffd033);
+    sprintTrail(tracks, time, actors.get('raj'), people.raj, 0xf6372e);
+  }
   for (const [id, actor] of actors) {
     const { column, sprite, shadow, reaction } = actor;
     const { x, y } = people[id];
     const guard = id === 'raj' && pursuit();
     const surprised = now < actor.reactUntil;
-    const moving = sprite.x !== x || sprite.y !== y;
+    const moving = x !== actor.x || y !== actor.y;
+    actor.x = x;
+    actor.y = y;
     if (x !== sprite.x) sprite.flipX = x < sprite.x;
     if (!moving) sprite.flipX = ownBubble?.dataset.listener === id ? feet.x < x : x === 233 || x === 780;
-    const step = moving ? [0, 9, 0, 18][Math.floor(now / (guard || surprised ? 88 : 145) + column) % 4] : 0;
-    sprite.setPosition(x, y).setDepth(y).setFrame(column + step);
+    if (guard && !moving) sprite.flipX = feet.x < x;
+    const step = moving ? [0, 9, 0, 18][Math.floor(now / (guard ? 72 : surprised ? 88 : 145) + column) % 4] : 0;
+    const bounce = guard && animated ? Math.abs(Math.sin(time / 46)) * (moving ? 5 : 3) : 0;
+    sprite.setPosition(x, y - bounce).setDepth(guard ? 650 : y).setFrame(column + step);
+    sprite.setAngle(guard && animated ? (sprite.flipX ? -1 : 1) * (moving ? 10 : -5) : 0);
     shadow.setPosition(x, y - 3);
     reaction.setVisible(guard || (surprised && !ownBubble && !pursuit()));
     if (reaction.visible) {
-      reaction.setText(guard ? 'RAJ !' : ['Eh?', 'Wah!', 'Haha!', '?!', '!', 'Hmm?', 'Scoop!', 'Aiyoh!', '!!'][column])
-        .setColor(guard ? '#ff6354' : '#ffdf65').setPosition(x, y - 68 - Math.abs(Math.sin(now / 122)) * 7);
+      const rise = reducedMotion.matches ? 0 : Math.abs(Math.sin(now / 122)) * 7;
+      reaction.setText(guard ? (moving ? 'RAJ!' : '!!!') : ['Eh?', 'Wah!', 'Haha!', '?!', '!', 'Hmm?', 'Scoop!', 'Aiyoh!', '!!'][column])
+        .setColor(guard ? '#ff6354' : '#ffdf65').setPosition(x, y - 68 - rise - bounce);
     }
   }
 

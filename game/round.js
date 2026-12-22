@@ -136,7 +136,7 @@ export function moveTown(r, previous, now, delta, player, listener) {
     const slot = crowd.indexOf(id);
     const chasing = id === 'raj' && r.phase === 'chase';
     if (chasing) goal = player;
-    else if (id === listener) goal = previous[id];
+    else if (id === listener || (id === 'raj' && r.phase === 'warning')) goal = previous[id];
     else if (r.contact && id === r.messenger) goal = beside(previous[id], previous[r.contact], previous);
     else if (slot >= 0 && crowd.length >= 3 && id !== 'raj') {
       goal = { x: r.place.x + (slot - 4) * 40, y: r.place.y + (slot % 2 ? 13 : -11) };
