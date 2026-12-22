@@ -5,9 +5,10 @@ import { Person, type Look } from './people.ts'
 import type { Rumour } from './rumours.ts'
 import type { Town } from './world.ts'
 import { pick } from './util.ts'
+import type { Ending, Evidence } from './questions.ts'
 
 const any = <T>(xs: readonly T[]) => pick(Math.random, xs)
-const LOOKS: [string, number, Look][] = [
+export const LOOKS: [string, number, Look][] = [
   ['Sergeant Farah', 34, { sex: 'f', outfit: 'police', hair: 'bun', prop: 'none', skin: 3, build: 0.2 } as unknown as Look],
   ['Corporal Teo', 27, { sex: 'm', outfit: 'police', hair: 'buzz', prop: 'none', skin: 2, build: 0.3, tall: 1.04 } as unknown as Look],
 ]
@@ -18,7 +19,7 @@ export interface Case { r: Rumour; at: string; steps: number; stage: 'go' | 'ask
 
 /** Two officers per town. They patrol, and when a serious rumour gets big they work backwards through who told whom until they reach you. */
 export class Police {
-  g: Game; cops: Chaser[] = []; open: Case | null = null; wanted = false; lost = 0
+  g: Game; cops: Chaser[] = []; open: Case | null = null; /** The story they want you for. */ about: Rumour | null = null; wanted = false; lost = 0
   /** Neighbours who promised to keep your name out of it. */
   quiet = new Set<string>()
   onChange = () => {}; onWanted = (_on: boolean) => {}; onCaught = (_c: Chaser) => {}
@@ -46,7 +47,7 @@ export class Police {
     const c = this.open!, from = c.r.heard.get(a.p.id)?.from
     if (from === 'you') {
       if (this.quiet.has(a.p.id)) { this.quiet.delete(a.p.id); this.shut(`${a.p.name} kept your name out of it. The police have given up, for now.`); return }
-      this.open = null; this.closed.add(c.r.id); this.want(); return
+      this.open = null; this.about = c.r; this.closed.add(c.r.id); this.want(); return
     }
     if (!from) { this.shut('The police lost the trail.'); return }
     this.open = { ...c, at: from, steps: Math.max(1, c.steps - 1), stage: 'go', t: 0, asked: false }; this.onChange()
@@ -57,12 +58,21 @@ export class Police {
   escape(how: string) { if (!this.wanted) return; this.calm(); this.g.play.escapes++; this.g.play.suspicion = Math.min(35, this.g.play.suspicion); this.g.play.earn(40); this.g.play.check(); this.g.tell('toast', `${how} +40 coins`) }
   disguise() { if (!this.wanted) return; if (this.lost > 1.5) this.escape('New clothes, new person. The police walked right past you.'); else this.g.tell('toast', 'They watched you change. That does not count!') }
 
-  answer(how: 'truth' | 'silent' | 'joke') {
+  answer(how: 'truth' | 'joke' | Exclude<Ending, 'truth'>) {
     const { play } = this.g, p = this.g.player, mine = this.g.book.all.filter((r) => !r.over), fine = (n: number) => play.pay(n)
     this.calm(100); play.caughtAt = performance.now(); p.vx = p.vz = 0; play.check()
-    if (how === 'truth') { for (const r of mine) r.over = true; play.suspicion = 0; this.g.tell('heard'); this.g.publish({ title: `${this.g.name} admits it: "I made it all up"`, body: `Police thanked ${this.g.name} for telling the truth. Neighbours are asked to check before they forward.` }); return `"Thank you for being honest." The fine stays, but the officers tell everyone the story was false.` }
+    if (how === 'truth') { for (const r of mine) r.over = true; play.suspicion = 0; this.g.tell('heard'); this.g.publish({ title: `${this.g.name} admits it: "I made it all up"`, body: `Police thanked ${this.g.name} for telling the truth. Neighbours are asked to check before they forward.` }); return '"Thank you for being honest. The fine stays, but we will tell everybody the story was false."' }
     if (how === 'joke' && Math.random() < 0.35) { play.suspicion = 25; return `The officer tries very hard not to laugh. "Take back ${(play.earn(25), 25)} coins. Last warning. Go home."` }
-    play.suspicion = 30; return how === 'joke' ? `"Nobody is laughing." That is another ${fine(30)} coins.` : `You say nothing for two hours at the police post. That is another ${fine(20)} coins.`
+    if (how === 'lied') { play.suspicion = 45; return `"You lied to us more than once. That is another ${fine(40)} coins. We will be watching you."` }
+    if (how === 'silent') { play.suspicion = 30; return `"Two hours and not one word. Fine. Another ${fine(20)} coins for wasting our time. Go home, it is late."` }
+    if (how === 'warned') { play.suspicion = 20; return '"I cannot prove the rest, so this is a warning. Next time, check first. You can go."' }
+    play.suspicion = 30; return `"Nobody is laughing." That is another ${fine(30)} coins.`
+  }
+  /** What the officers can put to you in the interview room, straight from who told whom. */
+  evidence(): Evidence | null {
+    const r = this.about ?? this.g.book.latest, all = [...(r?.heard.values() ?? [])], first = all.find((h) => h.from === 'you'); if (!r || !first) return null
+    const name = (id: string) => (id === 'you' ? 'you' : this.g.profile(id).name), last = all.at(-1)!, other = all.findLast((h) => h.from !== 'you') ?? first, cut = (s: string) => (s.length > 90 ? s.slice(0, 88) + '...' : s)
+    return { text: cut(first.version), witness: name(first.npc), count: all.length, last: name(last.npc), version: cut(last.version), blame: { id: other.npc, name: name(other.npc), by: name(other.from) } }
   }
   /** Asking somebody you told to keep it to themselves. */
   hush(a: Agent) { const t = this.g.trust.get(a.p.id) ?? 60, ok = Math.random() * 100 < t * 0.85 + 18 - a.p.gossip * 25; if (ok) this.quiet.add(a.p.id); else this.g.trust.set(a.p.id, Math.max(0, t - 6)); return ok ? any(['My lips are sealed. You were never here.', 'Okay. Heard from who? I forgot already.', 'Fine. But you owe me one kopi.']) : any(['If the police ask me, I will tell the truth.', 'Cannot. I am very bad at lying.', 'You want me to lie? For you?']) }

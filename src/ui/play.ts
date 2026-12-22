@@ -3,6 +3,7 @@ import type { Game } from '../game.ts'
 import type { Agent } from '../npcs.ts'
 import { NPCS } from '../npcs.ts'
 import { MISSIONS } from '../play.ts'
+import { JOBS } from '../jobs.ts'
 import { QUESTS } from '../quests.ts'
 import type { Chaser } from '../chaser.ts'
 import { VOICE } from '../data/voices.ts'
@@ -10,17 +11,18 @@ import { converse } from '../brain/real.ts'
 import { smalltalk } from '../brain/smalltalk.ts'
 import { beep, h, root, rumble, sound, speak } from './dom.ts'
 import { portrait } from './portraits.ts'
-import { CODE, TOWN, closeButton, closeModal, modal } from './screens.ts'
+import { CODE, TOWN, closeButton, closeModal, loading, modal } from './screens.ts'
+import { ending, minutes, questions, type Kind } from '../questions.ts'
 
 const coin = (n: number) => h('span', { className: 'coin' }, String(n))
 
 /** Coins, suspicion, the mission card, the chase and the front page. */
 export function playHud(g: Game) {
-  const p = g.play, purse = h('b'), heat = h('i'), word = h('span'), police = h('div', { className: 'case', role: 'status', hidden: true }), task = h('button', { type: 'button', className: 'task', onclick: () => missions(g) })
-  document.getElementById('status')!.append(h('div', { className: 'purse' }, h('div', { className: 'sus' }, h('span', {}, 'Suspicion'), h('div', { className: 'meter' }, heat), word), h('div', { className: 'coins', title: 'Coins' }, purse)), police, task)
+  const p = g.play, steps = h('div', { className: 'walked' }), purse = h('b'), heat = h('i'), word = h('span'), police = h('div', { className: 'case', role: 'status', hidden: true }), task = h('button', { type: 'button', className: 'task', onclick: () => missions(g) })
+  document.getElementById('status')!.append(h('div', { className: 'purse' }, h('div', { className: 'sus' }, h('span', {}, 'Suspicion'), h('div', { className: 'meter' }, heat), word), h('div', { className: 'coins', title: 'Coins' }, purse)), steps, police, task)
   let key = ''
   const draw = () => {
-    purse.textContent = String(p.coins); heat.style.transform = `scaleX(${p.suspicion / 100})`; heat.style.background = p.suspicion > 60 ? 'var(--coral)' : p.suspicion > 30 ? '#e0a100' : 'var(--jade)'; word.textContent = p.raj ? 'Run!' : p.suspicion > 60 ? 'High' : p.suspicion > 30 ? 'Rising' : 'Low'
+    purse.textContent = String(p.coins); steps.textContent = `Walked ${Math.floor(p.jobs.have.walk ?? 0)} of ${JOBS[0].goal} m for ${JOBS[0].coins} coins`; heat.style.transform = `scaleX(${p.suspicion / 100})`; heat.style.background = p.suspicion > 60 ? 'var(--coral)' : p.suspicion > 30 ? '#e0a100' : 'var(--jade)'; word.textContent = p.raj ? 'Run!' : p.suspicion > 60 ? 'High' : p.suspicion > 30 ? 'Rising' : 'Low'
     const c = g.police.open; police.hidden = !c && !g.police.wanted; police.classList.toggle('hot', g.police.wanted); police.textContent = g.police.wanted ? 'Wanted! Get out of sight, change clothes, or catch a train' : c ? `Police are asking ${g.profile(c.at).name}. ${c.steps === 1 ? 'You are next in the chain!' : `${c.steps} people away from you.`}` : ''
     const q = g.quests.now, s = g.quests.step; if (q && s) { const to = g.quests.target(), far = to && to.town !== g.town.id ? ` in ${TOWN[to.town]}` : '', left = Math.ceil(g.quests.left), k2 = `${q.id}${g.quests.at}${far}${left}${g.quests.progress}`; if (k2 === key) return; key = k2; task.replaceChildren(h('b', {}, q.title), h('small', {}, s.text + far), h('span', {}, s.test ? `${g.quests.progress} of ${s.count}` : `Step ${g.quests.at + 1} of ${q.steps.length}${left > 0 ? `, ${left} s left` : ''}`), coin(q.coins)); return }
     const m = p.mission, n = m ? Math.min(m.goal, m.count(p)) : 0, k = `${m?.id}${n}`; if (k === key) return; key = k
@@ -29,6 +31,7 @@ export function playHud(g: Game) {
   p.onChange = g.police.onChange = g.quests.onChange = draw; draw()
   const banner = (cls: string, ...kids: (Node | string)[]) => { document.querySelector(`.${cls}`)?.remove(); const b = h('div', { className: `banner ${cls}`, role: 'status' }, ...kids); root.append(b); setTimeout(() => b.classList.add('gone'), 3600); setTimeout(() => b.remove(), 4000) }
   p.onMission = (m) => { banner('won', h('small', {}, 'Mission complete'), h('b', {}, m.title), coin(m.coins)); beep([[523, 0, 0.14], [659, 0.12, 0.14], [784, 0.24, 0.14], [1047, 0.36, 0.35]], 'triangle', 0.05) }
+  p.onJob = (j) => { g.tell('toast', `+${j.coins} coins. ${j.title}: ${j.text.split('.')[0].toLowerCase()}, done!`); beep([[988, 0, 0.1], [1319, 0.1, 0.3]], 'triangle', 0.05) }
   g.quests.onDone = (q) => { banner('won', h('small', {}, 'Quest complete'), h('b', {}, q.title), coin(q.coins)); beep([[523, 0, 0.14], [659, 0.12, 0.14], [784, 0.24, 0.14], [1047, 0.36, 0.35]], 'triangle', 0.05) }
   const edge = h('div', { id: 'edge', hidden: true }), gap = h('div', { id: 'gap', hidden: true }), wind = h('i'), breath = h('div', { id: 'breath', hidden: true, title: 'Breath' }, wind), way = h('div', { id: 'way', hidden: true }, h('i'), h('b'), h('span')); root.append(edge, gap, breath, way)
   const chasing = () => { edge.hidden = gap.hidden = !(p.raj || g.police.wanted); edge.classList.toggle('siren', g.police.wanted); draw() }
@@ -36,7 +39,7 @@ export function playHud(g: Game) {
   g.police.onWanted = (on) => { if (on) { banner('hunt', h('b', {}, 'The police know it was you!'), h('small', {}, 'Break their line of sight, then change your clothes')); sound.panic() } chasing() }
   g.player.onHit = (big) => { const n = p.pay(big ? 40 : 25); banner('hunt', h('b', {}, big ? 'A bus hit you!' : 'A car hit you!'), h('small', {}, n ? `You lost ${n} coins. Look both ways before you cross.` : 'Look both ways before you cross.')); beep([[110, 0, 0.18], [70, 0.06, 0.3], [420, 0.35, 0.5], [340, 0.35, 0.5]], 'sawtooth', 0.05) }
   p.onCaught = () => caught(g, p.pay(30), 'Mr Raj, discipline master', `"${g.name}. We meet again. Who has been telling everybody all this nonsense?"`, [['It wasn\'t me, sir!', () => p.answer('deny')], ['Blame someone else', () => p.answer('blame')], ['Sorry, sir', () => p.answer('sorry')]])
-  g.police.onCaught = (c) => caught(g, p.pay(50), `${c.name}, neighbourhood police`, `"${g.name}, we have followed this story from person to person, and it ends with you. Did you make it up?"`, [['Tell the truth', () => g.police.answer('truth')], ['Say nothing', () => g.police.answer('silent')], ['It was a joke, officer', () => g.police.answer('joke')]])
+  g.police.onCaught = (c) => { let taken = false; caught(g, p.pay(50), `${c.name}, neighbourhood police`, `"${g.name}, we have followed this story from person to person, and it ends with you. Did you make it up?"`, [['Tell the truth', () => g.police.answer('truth')], ['Say nothing', () => { taken = true; return 'Okay lor. Then you can say nothing at the police post. Come.' }], ['It was a joke, officer', () => g.police.answer('joke')]], () => taken ? 'Go with them' : 'Walk away quickly', () => { if (taken) void interview(g, c.name) }) }
   const v = new THREE.Vector3(), tags = new Map<Chaser, HTMLElement>(); let beat = 0, second = 0
   g.every.push((dt) => {
     breath.hidden = g.player.breath > 0.98; wind.style.transform = `scaleX(${g.player.breath})`; wind.style.background = g.player.breath < 0.3 ? 'var(--coral)' : 'var(--jade)'
@@ -81,16 +84,40 @@ export function missions(g: Game) {
   const p = g.play, q = g.quests, row = (cls: string, title: string, text: string, state: Node | string, coins: number) => h('li', { className: cls }, h('div', {}, h('b', {}, title), h('small', {}, text)), h('span', {}, state), coin(coins))
   modal(h('section', { id: 'missions', className: 'panel', tabIndex: -1, role: 'dialog', 'aria-label': 'Quests' }, closeButton(), h('h2', {}, 'Quests'), h('p', {}, 'Neighbours with a yellow ! have something for you to do. Coins buy new clothes: press C.'),
     h('ol', {}, ...QUESTS.map((o) => { const on = q.now === o, n = g.profile(o.giver); return row(q.done.has(o.id) ? 'done' : on ? 'now' : '', o.title, on ? q.step!.text : `${n.name}, ${TOWN[n.town]}`, q.done.has(o.id) ? 'Done' : on ? h('button', { type: 'button', className: 'drop', onclick: () => { q.drop(); missions(g) } }, 'Give up') : '', o.coins) })),
+    h('h3', {}, 'Earn again and again'),
+    h('ol', {}, ...JOBS.map((j) => row('', j.title, j.text, `${Math.floor(p.jobs.have[j.id] ?? 0)} of ${j.goal}${j.unit}`, j.coins))),
     h('h3', {}, 'Troublemaker challenges'),
     h('ol', {}, ...MISSIONS.map((m) => { const done = p.done.has(m.id), n = done ? m.goal : Math.min(m.goal, m.count(p)); return row(done ? 'done' : m === p.mission ? 'now' : '', m.title, m.text, done ? 'Done' : `${n} of ${m.goal}`, m.coins) }))))
 }
 
 /** Someone has caught you. The last choice is what happens if you just close the box. */
-function caught(g: Game, fine: number, who: string, line: string, choices: [string, () => string][]) {
+function caught(g: Game, fine: number, who: string, line: string, choices: [string, () => string][], leave = () => 'Walk away quickly', then = () => {}) {
   document.body.classList.add('caught'); sound.no(); let said = false
   const log = h('div', { className: 'log' }, h('p', { className: 'them boss' }, h('b', {}, who.split(',')[0]), line)), row = h('div', { className: 'row' })
-  row.append(...choices.map(([t, f], i) => h('button', { className: 'plain', type: 'button', ...(i ? {} : { 'data-focus': '' }), onclick: () => { said = true; log.append(h('p', { className: 'me' }, h('b', {}, g.name), t), h('p', { className: 'them boss' }, h('b', {}, who.split(',')[0]), f())); row.replaceChildren(h('button', { className: 'go', type: 'button', onclick: closeModal }, 'Walk away quickly')); (row.firstElementChild as HTMLElement).focus() } }, t)))
-  modal(h('section', { id: 'caught', className: 'panel', role: 'dialog', 'aria-label': `${who} caught you` }, h('h2', {}, 'Caught!'), h('p', { className: 'job' }, who), h('p', { className: 'fine' }, fine ? `Fine: ${fine} coins` : 'You have no coins left to fine'), log, row), () => { document.body.classList.remove('caught'); if (!said) choices.at(-1)![1]() })
+  row.append(...choices.map(([t, f], i) => h('button', { className: 'plain', type: 'button', ...(i ? {} : { 'data-focus': '' }), onclick: () => { said = true; log.append(h('p', { className: 'me' }, h('b', {}, g.name), t), h('p', { className: 'them boss' }, h('b', {}, who.split(',')[0]), f())); row.replaceChildren(h('button', { className: 'go', type: 'button', onclick: closeModal }, leave())); (row.firstElementChild as HTMLElement).focus() } }, t)))
+  modal(h('section', { id: 'caught', className: 'panel', role: 'dialog', 'aria-label': `${who} caught you` }, h('h2', {}, 'Caught!'), h('p', { className: 'job' }, who), h('p', { className: 'fine' }, fine ? `Fine: ${fine} coins` : 'You have no coins left to fine'), log, row), () => { document.body.classList.remove('caught'); if (!said) choices.at(-1)![1](); then() })
+}
+
+const wait = (s: number) => new Promise((r) => setTimeout(r, s * 1000))
+/** Silence got you taken in. The officer works through what the neighbours said, and the clock on the wall keeps going. */
+async function interview(g: Game, officer: string) {
+  const e = g.police.evidence(); if (!e) { g.tell('toast', g.police.answer('silent')); return }
+  document.body.classList.add('held', 'modal', 'caught'); const l = loading(); l.set(0.5, 'In the back of the police car'); await g.hold(officer); l.set(1); l.done()
+  const room = g.held!, time = h('span'), log = h('div', { className: 'log', role: 'log' }), row = h('div', { className: 'row' }), said: Kind[] = []
+  const box = h('section', { id: 'desk', className: 'panel', role: 'dialog', 'aria-label': 'Police interview' }, h('header', {}, h('b', {}, `${TOWN[g.town.id]} police post`), time), log, row); root.append(box)
+  const clock = () => { const m = room.held; time.textContent = `Held for ${m >= 60 ? `${Math.floor(m / 60)} h ` : ''}${m % 60 || m < 60 ? `${m % 60} min` : ''}`.trim() }; clock()
+  const line = (who: string, text: string, cls: string) => { log.append(h('p', { className: cls }, h('b', {}, who), text)); log.scrollTop = log.scrollHeight }
+  const cop = async (text: string) => { const s = Math.min(3.2, 0.8 + text.length / 45); line(officer, text, 'them boss'); room.speak(s); sound.pop(); await wait(s) }
+  const choose = <T>(all: [string, T][]) => new Promise<T>((done) => { row.replaceChildren(...all.map(([t, v]) => h('button', { className: all.length > 1 ? 'plain' : 'go', type: 'button', onclick: () => { row.replaceChildren(); done(v) } }, t))); (row.firstElementChild as HTMLElement).focus() })
+  await wait(1.4)
+  for (const q of questions(e)) {
+    await cop(q.ask); const a = await choose(q.answers.map((o) => [o.say, o])); said.push(a.kind); room.held += minutes(a.kind); clock(); room.look(a.kind === 'quiet' ? 'room' : 'you')
+    if (a.kind === 'quiet') { line(g.name, '...', 'me'); beep([0, 0.6, 1.2, 1.8, 2.4].map((t) => [1900, t, 0.03] as [number, number, number]), 'square', 0.02); await wait(3) } else { line(g.name, a.say, 'me'); await wait(1.3) }
+    if (a.blames) g.trust.set(a.blames, Math.max(0, (g.trust.get(a.blames) ?? 60) - 25))
+    room.seated.feeling = a.kind === 'lie' ? 'angry' : ''; await cop(a.back); if (a.kind === 'confess') break
+  }
+  const end = ending(said); room.seated.feeling = ''; await cop(g.police.answer(end).replace(/^"|"$/g, '')); await choose([['Walk out', 0]])
+  box.remove(); document.body.classList.remove('held', 'modal', 'caught'); g.free(end === 'silent')
 }
 
 /** An answer from what the neighbour knows about the game: people, rumours, secrets, Mr Raj. Everything else is ordinary talk. */

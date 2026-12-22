@@ -108,3 +108,17 @@ test('boys and girls each get their own clothes, even from an old save', async (
   for (const sex of ['m', 'f'] as const) { assert.ok(setsFor(sex).length > 6); assert.ok(TOPS.filter((t) => suits(sex, t[0])).length > 8); for (const [n, p] of setsFor(sex)) assert.ok(suits(sex, p.top!), n) }
   for (const { id, look } of people as unknown as { id: string; look: { sex: 'm' | 'f'; outfit: string } }[]) assert.ok(suits(look.sex, look.outfit), `${id} wears ${look.outfit}`)
 })
+
+test('the interview: silence adds up to two hours, and each way of answering ends differently', async () => {
+  const { ending, minutes, questions } = await import('../src/questions.ts')
+  const all = questions({ text: 'a crocodile', witness: 'Auntie Mei', count: 9, last: 'Ravi', version: 'two crocodiles', blame: { id: 'ravi', name: 'Ravi', by: 'Auntie Mei' } })
+  const pick = (k: string) => all.map((q) => q.answers.find((a) => a.kind === k)?.kind ?? 'tell')
+  assert.equal(pick('quiet').reduce((n, k) => n + minutes(k), 0), 120)
+  assert.equal(ending(pick('quiet')), 'silent'); assert.equal(ending(pick('lie')), 'lied'); assert.equal(ending(pick('confess')), 'truth'); assert.equal(ending(['tell', 'quiet', 'tell', 'dodge']), 'warned')
+})
+
+test('repeat jobs pay every time, and the same neighbour only counts once', async () => {
+  const { Tally } = await import('../src/jobs.ts'); let coins = 0; const t = new Tally((j) => { coins += j.coins })
+  t.add('walk', 499); assert.equal(coins, 0); t.add('walk', 502); assert.equal(coins, 200); assert.equal(t.have.walk, 1)
+  for (let i = 0; i < 9; i++) t.once('meet', 'uncle-lim'); assert.equal(t.have.meet, 1); assert.equal(coins, 200)
+})

@@ -30,7 +30,7 @@ export function creator(g: Game, start: () => void, shop = false) {
     return group(label, h('div', { className: small ? 'tiles small' : 'tiles' }, ...list.map(([id, text], i) => {
       const key = `${label}:${id}`, price = locked(key)
       return h('button', { type: 'button', 'aria-pressed': String(id === now), className: price ? 'locked' : '', onclick: () => {
-        if (price && !g.play.buy(key, price)) { sound.no(); note.textContent = `You need ${price - g.play.coins} more coins for that. Finish missions and spread rumours to earn them.`; note.hidden = false; return }
+        if (price && !g.play.buy(key, price)) { sound.no(); note.textContent = `You need ${price - g.play.coins} more coins for that. Walk around, finish quests and spread rumours to earn them.`; note.hidden = false; return }
         note.hidden = true; set(patch(id)); price ? sound.whisper() : sound.pop() } }, pics[i], h('span', {}, text), price ? h('i', { className: 'coin' }, String(price)) : null) })))
   }
   const swatches = (label: string, list: readonly string[], now: string, f: (v: string, i: number) => void, custom = true) => {

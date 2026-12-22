@@ -14,6 +14,7 @@ import { RumourBook } from './rumours.ts'
 import { Play, type Group } from './play.ts'
 import { Police } from './police.ts'
 import { Quests } from './quests.ts'
+import { Custody } from './custody.ts'
 import { Ride } from './ride.ts'
 import { connectBrain } from './brain/index.ts'
 import type { BrainEvent, TownId } from './brain/contract.ts'
@@ -28,7 +29,7 @@ export class Game {
   town!: Town; traffic!: Traffic; name = 'You'; look: Look = toLook(GIRL)
   mode: 'title' | 'creator' | 'play' = 'title'; news: Story[] = []; messages: Message[] = []; secrets = new Set<string>(); trust = new Map<string, number>()
   near: Agent | null = null; atGate = false; talkingTo: Agent | null = null; panic = 0; heat = false; fps = 60
-  play = new Play(this); police = new Police(this); quests = new Quests(this); ride: Ride | null = null; riding = false; private bumped = 0
+  play = new Play(this); police = new Police(this); quests = new Quests(this); ride: Ride | null = null; riding = false; /** Set while you are being questioned. */ held: Custody | null = null; private cell: Custody | null = null; private wasNight = false; private bumped = 0
   private built = new Map<TownId, { town: Town; traffic: Traffic }>(); private data!: Record<TownId, TownData>; private on: { [K in keyof Events]?: ((...a: Events[K]) => void)[] } = {}
   private last = 0; private beat = 0; private slow = 0; private frames = 0; private span = 0; private paused = false; private heatMesh: THREE.Mesh; private heatCanvas = document.createElement('canvas')
   every: ((dt: number, now: number) => void)[] = []
@@ -56,8 +57,19 @@ export class Game {
   /** Back down to street level, in whichever town the train brought you to. */
   async street(progress: (k: number) => void) {
     const r = this.ride!; this.stage.scene.remove(r.group); this.riding = false
-    if (r.at === this.town.id) { this.stage.scene.add(this.town.group); useLights(this.town.lights, this.town.data.half) } else await this.go(r.at, progress)
+    if (r.at === this.town.id) { this.stage.scene.add(this.town.group); useLights(this.town.lights, this.town.data.half) } else { this.play.jobs.add('ride'); await this.go(r.at, progress) }
     const { gate, spawn, grid } = this.town, d = Math.hypot(spawn.x - gate.x, spawn.z - gate.z) || 1, [x, z] = grid.snap(gate.x + ((spawn.x - gate.x) / d) * 5, gate.z + ((spawn.z - gate.z) / d) * 5); this.player.place(x, z, Math.atan2(spawn.x - x, spawn.z - z)); this.tell('ride', false)
+  }
+  /** Into the interview room. Neighbours keep gossiping while you sit there. */
+  async hold(officer: string) {
+    this.paused = true; await new Promise((r) => setTimeout(r, 40)); const c = (this.held = this.cell ??= new Custody()); c.enter(officer)
+    this.stage.scene.remove(this.town.group); this.stage.scene.add(c.group); useLights(c.town.lights, 16); this.heatMesh.visible = false; this.wasNight = this.stage.night; this.stage.night = true
+    this.near = null; this.atGate = false; this.tell('near', null, null); this.paused = false
+  }
+  /** Back out on the street, after dark if they kept you long enough. */
+  free(late: boolean) {
+    const c = this.held; if (!c) return; this.stage.scene.remove(c.group); this.stage.scene.add(this.town.group); useLights(this.town.lights, this.town.data.half); this.held = null
+    this.stage.night = this.wasNight || late; this.tell('night', this.stage.night); this.player.person!.sit = false; const s = this.town.spawn; this.player.place(s.x, s.z, s.face)
   }
   async go(id: TownId, progress: (k: number) => void) {
     this.paused = true; progress(0.05); await new Promise((r) => setTimeout(r, 40))
@@ -94,7 +106,7 @@ export class Game {
   }
   private busy(a: Agent) { return a === this.talkingTo }
 
-  startTalk() { const a = this.near; if (!a) return null; this.talkingTo = a; this.crowd.converse(a, this.player, 9999); a.person!.wave = 0.9; this.player.face = Math.atan2(a.x - this.player.x, a.z - this.player.z); return a }
+  startTalk() { const a = this.near; if (!a) return null; this.play.jobs.once('meet', a.p.id); this.talkingTo = a; this.crowd.converse(a, this.player, 9999); a.person!.wave = 0.9; this.player.face = Math.atan2(a.x - this.player.x, a.z - this.player.z); return a }
   endTalk() { const a = this.talkingTo; if (a) { a.talk = 1.2; a.wait = 1.5 } this.talkingTo = null }
   async whisper(a: Agent, text: string) {
     const r = await this.brain.whisper(a.p.id, text, this.name); this.trust.set(a.p.id, r.trust)
@@ -121,6 +133,7 @@ export class Game {
     if (this.mode !== 'play') { this.studio.draw(dt); return }
     const { player: p, town, crowd, stage } = this, here = crowd.here()
     input.on = !document.body.classList.contains('modal'); crowd.evening = stage.night
+    if (this.held) { this.questioned(dt, now); return }
     if (this.riding) { this.onTrain(dt, now); return }
     this.panic = this.reach >= 20 ? 1 : 0
     for (const a of here) a.panic = !!this.panic && this.book.knows(a.p.id) && a.p.gossip > 0.42
@@ -151,6 +164,11 @@ export class Game {
     p.camera(stage.cam, r.town.grid, dt); r.sway(stage.cam, now / 1000)
     for (const f of this.every) f(dt, now)
     stage.render(now / 1000, dt, p.x, p.z, true)
+  }
+  private questioned(dt: number, now: number) {
+    const { stage, crowd } = this; this.held!.update(dt, this.player.person!, stage.cam); crowd.update(dt, { x: 1e4, z: 1e4 }, this.nowhere)
+    if ((this.beat += dt) > 1) { this.beat -= 1; this.brain.tick(crowd.agents.map((a) => ({ id: a.p.id, town: a.town, x: a.x, z: a.z }))) }
+    stage.render(now / 1000, dt, 0, 0, true)
   }
   private nowhere = new THREE.Vector3(1e4, 0, 1e4)
   /** Over-the-shoulder shot while you talk, framed in the part of the screen above the whisper box. */

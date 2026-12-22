@@ -4,6 +4,7 @@ import { Chaser } from './chaser.ts'
 import { Person, type Look } from './people.ts'
 import type { Rumour } from './rumours.ts'
 import { pick } from './util.ts'
+import { Tally, type Job } from './jobs.ts'
 
 const any = <T>(xs: readonly T[]) => pick(Math.random, xs)
 const student = new Set(NPCS.filter((n) => n.age <= 21 && n.age >= 6 && /student|pupil|class|dance|prodigy|kid|clown|captain/i.test(n.job)).map((n) => n.id))
@@ -45,13 +46,15 @@ export class Play {
     { id: 'family', name: 'Good Morning Family', who: ids((n) => n.age >= 55), posts: [], unread: 0 },
     { id: 'makan', name: 'Makan Kakis', who: ids((n) => n.age > 21 && n.age < 55), posts: [], unread: 0 }]
   /** Hooks the menus fill in. */
-  onChange = () => {}; onCaught = () => {}; onMission = (_m: Mission) => {}; onChase = (_on: boolean) => {}
+  onChange = () => {}; onCaught = () => {}; onMission = (_m: Mission) => {}; onJob = (_j: Job) => {}; onChase = (_on: boolean) => {}
+  jobs = new Tally((j) => { this.earn(j.coins); this.onJob(j) }); private was = { x: 0, z: 0 }
   private rest = 25; private rushFor = 0; private rushed = new Set<string>(); private confront = 14; private asker: Agent | null = null; private second = 0
   constructor(g: Game) {
     this.g = g
-    try { const s = JSON.parse(localStorage.getItem('kaypoh-town-save') ?? '{}'); this.coins = Math.max(0, Math.floor(Number(s.coins)) || 0); this.owned = new Set(Array.isArray(s.owned) ? s.owned.map(String) : []) } catch { /* a damaged save means starting with nothing */ }
+    try { const s = JSON.parse(localStorage.getItem('kaypoh-town-save') ?? '{}'); this.owned = new Set(Array.isArray(s.owned) ? s.owned.map(String) : []) } catch { /* a damaged save means no bought clothes */ }
   }
-  private save() { try { localStorage.setItem('kaypoh-town-save', JSON.stringify({ coins: this.coins, owned: [...this.owned] })) } catch { /* private windows cannot save */ } this.onChange() }
+  /** Bought clothes are kept. Coins are not: every game starts at zero. */
+  private save() { try { localStorage.setItem('kaypoh-town-save', JSON.stringify({ owned: [...this.owned] })) } catch { /* private windows cannot save */ } this.onChange() }
   earn(n: number) { this.coins = Math.max(0, this.coins + n); this.save() }
   /** Takes coins away, as many as you have. Returns how many. */
   pay(n: number) { const f = Math.min(n, this.coins); this.earn(-f); return f }
@@ -113,12 +116,13 @@ export class Play {
   deny(a: Agent) { const trust = this.g.trust.get(a.p.id) ?? 60, ok = Math.random() * 100 < trust * 0.8 + 12 - this.denials++ * 6; this.suspect(ok ? -22 : 10); this.g.trust.set(a.p.id, Math.max(0, Math.min(100, trust + (ok ? 2 : -12)))); a.feel(ok ? 'laugh' : 'angry', 4); return ok ? any(['Okay lah, okay lah. I believe you.', 'Ya, you don\'t look like that kind of person.', 'Then who? Must be the auntie upstairs.']) : any(['Your face is telling me everything.', 'Don\'t bluff. I got eyes, you know.', 'Later I tell Mr Raj, then you know.']) }
 
   update(dt: number) {
-    const g = this.g
+    const g = this.g, p = g.player, step = Math.hypot(p.x - this.was.x, p.z - this.was.z), speed = Math.hypot(p.vx, p.vz); this.was = { x: p.x, z: p.z }
+    if (step < 0.8 && speed > 0.5) { this.jobs.add('walk', step); if (speed > 5) this.jobs.add('run', step) } // a longer step is a train or a new town, not walking
     if (this.raj && !document.body.classList.contains('caught')) this.chase(dt)
     if (this.rushFor > 0 && (this.rushFor -= dt) <= 0) g.crowd.rush = g.walkers.rush = null
     const a = this.asker // somebody walking over to have it out with you
     if (a) { const d = Math.hypot(a.x - g.player.x, a.z - g.player.z); if (a.town !== g.town.id || g.talkingTo === a || (!a.seek && !a.path.length && d > 3) || d > 40) this.asker = null; else if (d < 2.6) { this.asker = null; g.crowd.converse(a, g.player, 5); a.feel('angry', 5); a.say(any([`Oi, ${g.name}! You the one spreading stories ah?`, 'My whole block is talking because of you!', 'You told me rubbish! I believed you, you know!']), 5); this.suspect(4) } }
-    if ((this.second += dt) < 1) return; this.second = 0
+    if ((this.second += dt) < 1) return; this.second = 0; for (const s of g.town.spots) if (Math.hypot(s.x - p.x, s.z - p.z) < 9) this.jobs.once('explore', g.town.id + s.name); this.onChange()
     if (!this.raj) { this.rest--; if (this.suspicion > 0) this.suspect(this.suspicion > 60 ? -0.05 : -0.12); if (this.suspicion >= 60 && this.rest <= 0 && !g.police.busy && !g.talkingTo && !document.body.classList.contains('modal')) this.hunt() }
     if (--this.confront <= 0) { this.confront = 22 + Math.random() * 14; const near = g.crowd.here().map((o) => ({ o, d: Math.hypot(o.x - g.player.x, o.z - g.player.z) })).filter(({ o, d }) => d > 5 && d < 30 && !o.talk && (g.trust.get(o.p.id) ?? 60) < 60).sort((p, q) => p.d - q.d)[0]?.o; if (near && this.suspicion > 25) { this.asker = near; g.crowd.send(near, g.player) } }
   }

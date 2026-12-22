@@ -24,7 +24,7 @@ try {
     try { await (up ? g.station() : g.street(l.set)) } finally { g.mode = 'play'; moving = false; l.set(1); l.done() }
   }
   addEventListener('keydown', (e) => {
-    if (g.mode !== 'play' || e.repeat || e.metaKey || e.ctrlKey) { if (e.code === 'Escape') closeModal(); return }
+    if (g.mode !== 'play' || g.held || e.repeat || e.metaKey || e.ctrlKey) { if (e.code === 'Escape') closeModal(); return }
     if (e.code === 'Escape') { if (closeModal()) return; if (phone?.open) phone.toggle(false); else help(); return }
     if ((e.target as HTMLElement).matches?.('input')) return
     const swap = (id: string, open: () => void) => { if (isOpen(id)) closeModal(); else { phone?.toggle(false); open() } }
