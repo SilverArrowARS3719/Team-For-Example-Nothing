@@ -34,4 +34,4 @@ if (process.argv[2] === '--build') {
     console.error(error.message);
     res.writeHead(500).end('Game file missing. Run npm install in game/.');
   }
-}).listen(5173, '127.0.0.1', () => console.log('Living Singapore on http://127.0.0.1:5173'));
+}).listen(5173, '127.0.0.1', () => console.log('Kaypoh Town on http://127.0.0.1:5173'));
