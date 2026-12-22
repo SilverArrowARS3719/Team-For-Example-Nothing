@@ -1,4 +1,5 @@
 import { newConversations, positionsAt } from './town.js';
+import { setupCharacter } from './creator.js';
 
 const byId = id => document.getElementById(id);
 const zoom = 1.65; // Render close to the artwork's native resolution.
@@ -13,13 +14,14 @@ const status = byId('status');
 const fresh = newConversations();
 const actors = new Map();
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+const entered = new URLSearchParams(location.search).has('watch') ? null : setupCharacter();
 
 let selected = 'mei';
 let tracking;
 let host = false;
 let sending = false;
 
-byId('help').onclick = () => document.querySelector('dialog').showModal();
+byId('help').onclick = () => byId('instructions').showModal();
 rumour.oninput = () => { byId('count').textContent = rumour.value.length + '/200'; };
 
 function choose(id) {
@@ -173,13 +175,16 @@ function create() {
 }
 
 // A lock lasts until pagehide, including when Back puts this page into the cache.
-window.addEventListener('pageshow', () => {
-  if (new URLSearchParams(location.search).has('watch')) return;
+window.addEventListener('pageshow', async () => {
+  if (!entered) return;
+  const hidden = new Promise(resolve => window.addEventListener('pagehide', () => resolve(false), { once: true }));
+  if (!await Promise.race([entered, hidden])) return;
   if (!navigator.locks) {
     host = true;
+    await hidden;
+    host = false;
     return;
   }
-  const hidden = new Promise(resolve => window.addEventListener('pagehide', resolve, { once: true }));
   navigator.locks.request('living-singapore-host', async () => {
     host = true;
     await hidden;
@@ -218,6 +223,7 @@ new Phaser.Game({
   parent: 'map',
   width: 960 * zoom, height: 600 * zoom,
   scale: { mode: Phaser.Scale.FIT },
+  input: { windowEvents: false }, // Wardrobe clicks must not select a resident underneath.
   audio: { noAudio: true },
   scene: {
     preload() {

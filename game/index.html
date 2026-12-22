@@ -32,6 +32,10 @@
     <div class="game">
       <section class="panel world" aria-label="Neighbourhood">
         <div id="map" aria-label="Hawker centre, MRT, void deck and school. Choose a neighbour here or from the portrait buttons.">
+          <button type="button" id="you" aria-label="Edit your character on the map" hidden>
+            <span id="name-tag"></span>
+            <canvas id="player-sprite" width="64" height="88" aria-hidden="true"></canvas>
+          </button>
           <div id="marker" hidden></div>
           <div id="speeches" aria-live="polite"></div>
         </div>
@@ -58,7 +62,12 @@
         </h2>
         <div id="cast" role="group" aria-label="Choose a neighbour"></div>
         <label for="player">Your name</label>
-        <input id="player" name="player" maxlength="30" value="Sam" placeholder="Enter your name" required>
+        <div class="identity">
+          <input id="player" name="player" maxlength="30" value="Sam" placeholder="Enter your name" required>
+          <button id="edit-look" type="button" aria-label="Edit character" hidden>
+            <canvas id="player-face" width="64" height="54" aria-hidden="true"></canvas>Edit
+          </button>
+        </div>
         <label for="rumour">Your rumour <span id="count">0/200</span></label>
         <textarea id="rumour" name="text" maxlength="200" rows="3" placeholder="I heard the MRT is closing early today…" required></textarea>
         <p id="error" role="alert"></p>
@@ -72,11 +81,41 @@
       </form>
     </div>
   </main>
-  <dialog aria-labelledby="rules">
+  <dialog id="creator" aria-labelledby="creator-title">
+    <form id="wardrobe">
+      <div class="creator-heading">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="#ffce46" d="M7 3h3v5h3v3h4v3h-4v3h-3v5H7v-5H4v-3H0v-3h4V8h3zM18 0h2v3h3v2h-3v3h-2V5h-3V3h3zM19 16h2v2h2v2h-2v2h-2v-2h-2v-2h2z"/>
+          <path fill="#fffaed" d="M7 9h3v2h2v3h-2v2H7v-2H5v-3h2z"/>
+        </svg>
+        <h2 id="creator-title" tabindex="-1" autofocus>Create your character</h2>
+        <button id="shuffle" type="button" aria-label="Shuffle appearance" title="Shuffle appearance">
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path fill="#ffcf4b" d="M2 1h12v1h1v12h-1v1H2v-1H1V2h1z"/>
+            <path fill="#44341e" d="M3 3h3v3H3zm7 0h3v3h-3zM6.5 6.5h3v3h-3zM3 10h3v3H3zm7 0h3v3h-3z"/>
+          </svg>
+          <span>Shuffle</span>
+        </button>
+      </div>
+      <div class="customise">
+        <div class="character">
+          <div class="stage"><canvas id="preview" width="64" height="88" role="img"></canvas></div>
+          <label for="avatar-name">Your name</label>
+          <input id="avatar-name" placeholder="Enter your name" maxlength="30" pattern=".*\S.*" title="Choose a name with at least one non-space character" required>
+        </div>
+        <div id="choices"></div>
+      </div>
+      <div class="actions">
+        <button id="cancel-look" type="button" hidden>Cancel</button>
+        <button id="confirm-look" type="submit">Enter town</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="instructions" aria-labelledby="rules">
     <h2 id="rules">How to play</h2>
     <ol>
-      <li>Pick a neighbour on the map or choose their portrait.</li>
-      <li>Enter your name and a rumour, then whisper it to them. Keep it fictional and friendly.</li>
+      <li>Tap your character on the path or choose Edit to change your look.</li>
+      <li>Pick a neighbour on the map or choose their portrait. Whisper a friendly, fictional rumour.</li>
       <li>Watch the speech bubbles as neighbours meet. Can you get all nine to believe it in two minutes?</li>
     </ol>
     <p>A red <strong>!</strong> marks a worried neighbour. <strong>Heard</strong> counts everyone who knows the rumour. <strong>Believers</strong> counts those who think it’s true.</p>

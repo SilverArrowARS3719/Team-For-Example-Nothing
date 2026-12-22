@@ -3,7 +3,25 @@ import { test } from 'node:test';
 import { characters } from '../brain/characters.js';
 import { createBrain, emptyData } from '../brain/brain.js';
 import { askFake } from '../brain/ai.js';
+import { character, options, shuffle } from './avatar.js';
 import { positionsAt, newConversations } from './town.js';
+
+test('a saved character keeps its name and look and rejects invalid choices', () => {
+  const saved = { ...character(), name: '  Jamie  ', skin: 3, hair: 2, outfit: 1, accessory: 2 };
+  assert.deepEqual(character(saved), { ...saved, name: 'Jamie' });
+  assert.deepEqual(character(null), character());
+  assert.deepEqual(character({ name: '  ', hair: -1, outfit: 99, skin: 'red', extra: true }), character());
+  assert.equal(character({ name: 'x'.repeat(40) }).name.length, 30);
+});
+
+test('shuffling only changes appearance and always produces a valid look', () => {
+  const initial = character({ name: 'Jo' });
+  const next = shuffle(initial);
+  assert.equal(next.name, 'Jo');
+  assert.deepEqual(next, character(next));
+  assert.ok(Object.keys(options).some(k => next[k] !== initial[k]));
+  assert.deepEqual(initial, character({ name: 'Jo' }));
+});
 
 test('all nine residents move and keep their feet on the paths', () => {
   const ids = characters.map(c => c.id).sort();

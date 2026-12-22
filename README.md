@@ -20,7 +20,9 @@ npm ci
 npm start
 ```
 
-Open [Living Singapore](http://127.0.0.1:5173/) and keep that tab open. Click a walking neighbour or choose their portrait. Enter a name and whisper something like “Free kaya toast at the MRT!” Watch the speech bubbles and the **Heard** and **Believers** counts for your rumour. Restart the fake brain for a fresh town.
+Open [Living Singapore](http://127.0.0.1:5173/) and keep that tab open. Choose a name, hair, outfit, accessory and colours, or use **Shuffle** to try a new look. Select **Enter town**. Your character stands between the hawker centre and MRT. Click your character or **Edit** to make changes. The game remembers your name and appearance in this browser when local storage is available.
+
+Click a walking neighbour or choose their portrait and whisper something like “Free kaya toast at the MRT!” Watch the speech bubbles and the **Heard** and **Believers** counts for the nine neighbours. Restart the fake brain for a fresh town.
 
 The demo runs locally without keys or internet access after installation. The map sends the nine positions once a second and reads the brain over HTTP. Tabs in the same browser profile share a host lock. For an additional browser or profile on the same computer, use the [viewer link](http://127.0.0.1:5173/?watch) so it skips position updates.
 
