@@ -86,6 +86,8 @@ const decline = (reply: string, trust = 60) => ({ reply, believed: false, trust 
 
 // One request can write all three chats in a round. Never queue a whisper behind them.
 async function words<T>(input: object): Promise<T | undefined> {
+  // The AI server only exists on the computer running the game, so a hosted copy never looks for it.
+  if (globalThis.location && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return
   if (pending >= 3 || Date.now() < retryAt) return
   const controller = new AbortController()
   let timer: ReturnType<typeof setTimeout> | undefined

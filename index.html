@@ -1,14 +1,25 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-SG">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Kaypoh Town</title>
+    <meta name="description" content="Whisper one rumour and watch it spread. Play Kaypoh Town in 2D or 3D." />
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23c4302b'/><path d='M8 11h13v8a5 5 0 0 1-5 5h-3a5 5 0 0 1-5-5zM21 13h2a3 3 0 0 1 0 6h-2' fill='none' stroke='%23ffe9c2' stroke-width='2.4'/></svg>" />
+    <script type="module" src="/src/choose.ts"></script>
   </head>
   <body>
-    <canvas></canvas>
-    <div id="ui"></div>
-    <script type="module" src="/src/main.ts"></script>
+    <main>
+      <h1>Kaypoh Town</h1>
+      <a class="two" href="/2d/index.html">
+        <span class="walkers" aria-hidden="true"><i style="--c: 0"></i><i style="--c: 1"></i><i style="--c: 2"></i><i style="--c: 6"></i></span>
+        <strong>Play in 2D</strong>
+        <span class="about">Nine neighbours, one whisper, two minutes. Stay ahead of Mr Raj.</span>
+      </a>
+      <a class="three" href="/3d/">
+        <strong>Play in 3D</strong>
+        <span class="about">Walk around three towns and a hundred neighbours. Best on a laptop.</span>
+      </a>
+    </main>
   </body>
 </html>

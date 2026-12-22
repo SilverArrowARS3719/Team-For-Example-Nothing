@@ -42,7 +42,7 @@ export class Game {
   tell<K extends keyof Events>(k: K, ...a: Events[K]) { for (const f of this.on[k] ?? []) f(...a) }
 
   async init(progress: (k: number) => void) {
-    const r = await fetch('towns.json'); if (!r.ok) throw new Error('The town map file is missing.')
+    const r = await fetch('/towns.json'); if (!r.ok) throw new Error('The town map file is missing.')
     this.data = await r.json(); await document.fonts.load('800 40px "Bricolage Grotesque Variable"').catch(() => {})
     this.studio = new Studio(this.stage.renderer); this.brain.start(NPCS.map(({ look: _look, ...p }) => p), (e) => this.event(e))
     await this.go('boonlay', progress); this.dress(); requestAnimationFrame((t) => { this.last = t; this.loop(t) })

@@ -4,8 +4,12 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
+    "postinstall": "npm --prefix game ci",
+    "2d": "npm --prefix game run build -- ../public/2d",
+    "predev": "npm run 2d",
     "dev": "vite",
     "brain": "node --env-file-if-exists=.env server/brain-server.mjs",
+    "prebuild": "npm run 2d",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "node --test test/*.test.ts",

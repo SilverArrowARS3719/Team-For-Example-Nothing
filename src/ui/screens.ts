@@ -29,7 +29,7 @@ export function title(g: Game, start: () => void) {
   g.mode = 'title'; g.studio.title()
   const el = h('main', { id: 'title' },
     h('h1', { className: 'sr' }, 'Kaypoh Town'), h('p', {}, 'Whisper one rumour. A hundred neighbours will do the rest.'),
-    h('div', { className: 'row' }, h('button', { className: 'go', type: 'button', onclick: () => { el.remove(); g.mode = 'creator'; creator(g, start) } }, 'Play'), h('button', { className: 'plain', type: 'button', onclick: () => people(g) }, icon('people'), 'Meet the 100')),
+    h('div', { className: 'row' }, h('button', { className: 'go', type: 'button', onclick: () => { el.remove(); g.mode = 'creator'; creator(g, start) } }, 'Play'), h('button', { className: 'plain', type: 'button', onclick: () => people(g) }, icon('people'), 'Meet the 100'), h('a', { className: 'plain', href: '/' }, '2D or 3D')),
     h('small', {}, 'Map data © ', h('a', { href: 'https://www.openstreetmap.org/copyright', target: '_blank', rel: 'noreferrer' }, 'OpenStreetMap contributors'), '. All people and news are made up.'))
   root.append(el)
 }

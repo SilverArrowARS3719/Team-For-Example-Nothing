@@ -1,15 +1,22 @@
 # Kaypoh Town
 
-Whisper one rumour. A hundred neighbours will do the rest. A 3D browser game set in Boon Lay, Lakeside and Chinese Garden.
+Whisper one rumour and watch it spread. The first page lets you pick between two versions of the game:
+
+- **2D:** pixel-art Boon Lay with nine neighbours and two-minute rounds. Code in `game/` and `brain/`.
+- **3D:** walk around Boon Lay, Lakeside and Chinese Garden with a hundred neighbours. Code in `src/` and `3d/`.
 
 ```bash
-npm install
-npm run dev     # play at http://localhost:5173
-npm run brain   # only if you play the built version: the AI server on its own (npm run dev starts it for you)
-npm test        # checks the people, the rumour spread and the fallback
-npm run build   # makes dist/, which any static host can serve
-npm run map     # downloads the map again (not needed to play)
+npm install     # also installs the 2D game
+npm run dev     # play at http://localhost:5173 (starts the AI server for 3D too)
+npm run brain   # only if you play the built 3D version: the AI server on its own
+npm test        # checks the 3D people, rumours and fallback
+npm run build   # makes dist/ with the first page and both games
+npm run map     # downloads the 3D map again (not needed to play)
 ```
+
+The 2D game is copied into `public/2d` each time you run `dev` or `build`. If you change it while `dev` is running, run `npm run 2d`. Here it uses its built-in Demo AI, so it needs no key. See [2D.md](2D.md) for its rules, tests, 30-second demo and running it on its own.
+
+## The 3D version
 
 **Controls:** WASD walk, Shift sprint, Space jump, mouse look, E talk or go through the MRT gates, P phone, V first/third person, H heatmap, T who told whom, N the 100, M quests, C wardrobe and shop, L night or day.
 

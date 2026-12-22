@@ -3,3 +3,6 @@ dist
 .env*
 !.env.example
 .DS_Store
+
+game/dist
+public/2d
