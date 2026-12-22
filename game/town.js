@@ -35,6 +35,44 @@ export function positionsAt(ms) {
   return positions;
 }
 
+// The two horizontal paths connect only at the centre of the map.
+const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
+const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const crossing = x => clamp(x, 445, 515);
+const row = y => y >= 555 ? 2 : y >= 244 && y <= 293 ? 1 : 0;
+
+export function onPath(x, y) {
+  const vertical = { x: crossing(x), y: clamp(y, 144, 586) };
+  const horizontal = { x: clamp(x, 48, 912), y: y < 424 ? clamp(y, 244, 293) : clamp(y, 555, 586) };
+  return distance({ x, y }, vertical) < distance({ x, y }, horizontal) ? vertical : horizontal;
+}
+
+export function walkTo(feet, goal, step) {
+  let { x, y } = goal;
+  if (!row(y) || row(y) !== row(feet.y)) {
+    if (feet.x !== crossing(feet.x)) {
+      x = 480;
+      y = feet.y;
+    } else x = crossing(x);
+  }
+  const d = distance(feet, { x, y });
+  if (d <= step) return { x, y };
+  return { x: feet.x + (x - feet.x) * step / d, y: feet.y + (y - feet.y) * step / d };
+}
+
+export function beside(feet, listener, people) {
+  // Prefer the nearer side unless another neighbour is already standing there.
+  const { x, y } = listener;
+  const sides = [onPath(x - 50, y), onPath(x + 50, y)];
+  if (x - sides[0].x < 40) return sides[1];
+  if (sides[1].x - x < 40) return sides[0];
+  const score = spot => {
+    const crowded = Object.values(people).some(p => distance(p, spot) < 40);
+    return distance(feet, spot) + (crowded ? 120 : 0);
+  };
+  return score(sides[0]) < score(sides[1]) ? sides[0] : sides[1];
+}
+
 export function newConversations() {
   let last = 0;
   return conversations => {

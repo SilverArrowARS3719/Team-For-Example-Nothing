@@ -1,9 +1,10 @@
-import { newConversations, positionsAt } from './town.js';
+import { beside, newConversations, onPath, positionsAt, walkTo } from './town.js';
 import { setupCharacter } from './creator.js';
 
 const byId = id => document.getElementById(id);
 const zoom = 1.65; // Render close to the artwork's native resolution.
 const map = byId('map');
+const you = byId('you');
 const cast = byId('cast');
 const send = byId('send');
 const rumour = byId('rumour');
@@ -20,14 +21,47 @@ let selected = 'mei';
 let tracking;
 let host = false;
 let sending = false;
+let feet = { x: 480, y: 156 };
+let destination, pending, drawStep, ownBubble;
+let pose = 0;
+const keys = new Set();
 
 byId('help').onclick = () => byId('instructions').showModal();
 rumour.oninput = () => { byId('count').textContent = rumour.value.length + '/200'; };
 
+function updateSend() {
+  send.disabled = sending || !!pending || !status.classList.contains('live');
+  const action = pending ? 'Walking to ' : 'Whisper to ';
+  send.querySelector('span').textContent = action + actors.get(selected).button.textContent;
+}
+
+function cancelWalk() {
+  destination = null;
+  if (!pending) return;
+  pending = null;
+  updateSend();
+}
+
+window.addEventListener('keydown', event => {
+  if (you.hidden || event.ctrlKey || event.metaKey || event.altKey ||
+      event.target.matches('input, textarea') || document.querySelector('dialog[open]')) return;
+  const key = event.key.toLowerCase();
+  if (!['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(key)) return;
+  event.preventDefault();
+  cancelWalk();
+  keys.add(key);
+});
+window.addEventListener('keyup', event => keys.delete(event.key.toLowerCase()));
+window.addEventListener('blur', () => keys.clear());
+document.addEventListener('focusin', event => {
+  if (event.target.matches('input, textarea, dialog *')) keys.clear();
+});
+
 function choose(id) {
+  cancelWalk();
   selected = id;
   for (const [key, actor] of actors) actor.button.setAttribute('aria-pressed', key === id);
-  send.querySelector('span').textContent = 'Whisper to ' + actors.get(id).button.textContent;
+  updateSend();
   marker.hidden = false;
 }
 
@@ -43,7 +77,7 @@ async function request(path, data) {
   return body;
 }
 
-byId('whisper').onsubmit = async event => {
+byId('whisper').onsubmit = event => {
   event.preventDefault();
   const player = byId('player').value.trim();
   const text = rumour.value.trim();
@@ -52,42 +86,67 @@ byId('whisper').onsubmit = async event => {
     error.textContent = 'Enter a name and a rumour.';
     return;
   }
-  if (sending) return;
+  if (sending || pending) return;
   error.textContent = '';
-  sending = send.disabled = true;
-  const characterId = selected;
+  const whisper = { player, characterId: selected, text };
+  if (you.hidden) return deliver(whisper);
+  document.activeElement.blur();
+  keys.clear();
+  destination = null;
+  pending = whisper;
+  updateSend();
+  if (matchMedia('(max-width: 900px)').matches) map.scrollIntoView({ block: 'center' });
+};
+
+async function deliver(whisper) {
+  sending = true;
+  updateSend();
+  const { characterId, text } = whisper;
   try {
-    const result = await request('whisper', { player, characterId, text });
+    const result = await request('whisper', whisper);
     tracking = result.rumourId;
     if (rumour.value.trim() === text) rumour.value = '';
     rumour.oninput();
     hint.textContent = actors.get(characterId).button.textContent + ' heard your whisper!';
-    if (matchMedia('(max-width: 900px)').matches) map.scrollIntoView({ block: 'center' });
+    if (!you.hidden) speak({ dialogue: [{ who: 'you', line: text }] }, characterId);
   } catch {
-    error.textContent = 'Whisper failed. Check the connection and try again.';
+    byId('error').textContent = 'Whisper failed. Check the connection and try again.';
   } finally {
     sending = false;
-    send.disabled = !status.classList.contains('live');
+    updateSend();
   }
-};
+}
 
-async function speak({ dialogue }) {
+async function speak({ dialogue }, listener) {
   const bubble = document.createElement('div');
-  speeches.append(bubble);
   bubble.className = 'bubble';
+  if (listener) {
+    ownBubble?.remove();
+    ownBubble = bubble;
+    bubble.dataset.listener = listener;
+    bubble.setAttribute('role', 'status');
+    const label = document.createElement('strong');
+    label.textContent = 'You → ' + actors.get(listener).button.textContent;
+    bubble.append(label);
+    map.append(bubble);
+  } else speeches.append(bubble);
+  const words = document.createElement('span');
+  bubble.append(words);
   for (const { who, line } of dialogue) {
-    if (!actors.has(who)) continue;
+    if (!listener && !actors.has(who)) continue;
     bubble.dataset.who = who;
     // Split long speech at word boundaries so it fits above the speaker on phones.
-    const parts = line.match(/.{1,68}(?:\s|$)|.{1,68}/gu) ?? [];
+    const chunk = map.clientWidth < 390 ? /.{1,36}(?:\s|$)|.{1,36}/gu : /.{1,68}(?:\s|$)|.{1,68}/gu;
+    const parts = line.replace(/\s+/g, ' ').match(chunk) ?? [];
     for (const part of parts) {
       if (!bubble.isConnected) return;
-      bubble.textContent = part;
+      words.textContent = part;
       bubble.classList.toggle('long', part.length > 43);
       await delay(dialogue.length === 1 && parts.length === 1 ? 4000 : 2300);
     }
   }
   bubble.remove();
+  if (ownBubble === bubble) ownBubble = null;
 }
 
 function renderState({ characters, rumours, conversations }) {
@@ -103,13 +162,15 @@ function renderState({ characters, rumours, conversations }) {
     }
   }
   if (first) choose(selected);
-  const incoming = fresh(conversations);
-  if (!conversations.length || incoming[0]?.id === 1) speeches.replaceChildren();
-  if (!first) incoming.forEach(speak);
+  if (!ownBubble) {
+    const incoming = fresh(conversations);
+    if (!conversations.length || incoming[0]?.id === 1) speeches.replaceChildren();
+    if (!first) for (const chat of incoming) speak(chat);
+  }
   const current = rumours.find(r => r.id === tracking) ?? rumours.at(-1);
   byId('heard').textContent = (current?.heard ?? 0) + '/9';
   byId('believers').textContent = (current?.believers ?? 0) + '/9';
-  const message = current ? '“' + current.text + '”' : 'Click a neighbour to whisper a rumour.';
+  const message = current ? '“' + current.text + '”' : 'Walk with WASD, arrow keys or a tap on the path.';
   if (hint.textContent !== message) hint.textContent = hint.title = message;
 }
 
@@ -123,7 +184,7 @@ async function poll() {
     if (!status.classList.contains('live')) {
       status.textContent = 'Live';
       status.classList.add('live');
-      send.disabled = sending;
+      updateSend();
     }
   } catch {
     if (status.textContent !== 'Offline') {
@@ -140,6 +201,16 @@ async function poll() {
 function create() {
   this.cameras.main.setZoom(zoom).centerOn(480, 300);
   this.add.image(480, 300, 'town').setDisplaySize(960, 600);
+  entered?.then(draw => {
+    drawStep = draw;
+    this.scale.refresh(); // Closing the wardrobe can resize the map before the first tap.
+  });
+  this.input.on('pointerdown', (pointer, hits) => {
+    if (you.hidden || hits.length || document.querySelector('dialog[open]')) return;
+    document.activeElement.blur();
+    cancelWalk();
+    destination = onPath(pointer.worldX, pointer.worldY);
+  });
   const name = document.createElement('div');
   name.className = 'name';
   map.append(name);
@@ -192,27 +263,69 @@ window.addEventListener('pageshow', async () => {
   });
 });
 
-function update() {
+const down = (a, b) => Number(keys.has(a) || keys.has(b));
+
+function movePlayer(positions, time, delta) {
+  if (!drawStep || (!pending && !destination && !keys.size && !pose) || document.querySelector('dialog[open]')) return;
+  const step = 250 * Math.min(delta, 50) / 1000;
+  const dx = down('d', 'arrowright') - down('a', 'arrowleft');
+  const dy = down('s', 'arrowdown') - down('w', 'arrowup');
+  const before = feet;
+  let arrived = false;
+  if (dx || dy) {
+    const amount = step / Math.hypot(dx, dy);
+    feet = onPath(feet.x + dx * amount, feet.y + dy * amount);
+  } else if (pending || destination) {
+    const goal = pending ? beside(feet, positions[pending.characterId], positions) : destination;
+    feet = walkTo(feet, goal, step);
+    arrived = feet.x === goal.x && feet.y === goal.y;
+    if (arrived) destination = null;
+  }
+  const moving = before.x !== feet.x || before.y !== feet.y;
+  if (moving) {
+    you.style.left = feet.x / 960 * 100 + '%';
+    you.style.top = feet.y / 600 * 100 + '%';
+  }
+  if (arrived && pending) {
+    const whisper = pending;
+    pending = null;
+    you.classList.toggle('left', positions[whisper.characterId].x < feet.x);
+    deliver(whisper);
+  } else if (feet.x !== before.x) {
+    you.classList.toggle('left', feet.x < before.x);
+  }
+  const next = moving && !arrived ? [0, 1, 0, -1][Math.floor(time / 115) % 4] : 0;
+  if (next !== pose) {
+    pose = next;
+    drawStep(pose);
+  }
+}
+
+function update(time, delta) {
   const now = Date.now();
   const positions = positionsAt(now);
+  movePlayer(positions, time, delta);
   for (const [id, { column, sprite, shadow }] of actors) {
     const { x, y } = positions[id];
     const moving = sprite.x !== x || sprite.y !== y;
     if (x !== sprite.x) sprite.flipX = x < sprite.x;
-    if (!moving) sprite.flipX = x === 233 || x === 780;
+    if (!moving) sprite.flipX = ownBubble?.dataset.listener === id ? feet.x < x : x === 233 || x === 780;
     const step = moving ? [0, 9, 0, 18][Math.floor(now / 145 + column) % 4] : 0;
     sprite.setPosition(x, y).setDepth(y).setFrame(column + step);
     shadow.setPosition(x, y - 3);
   }
 
   const { clientWidth: width, clientHeight: height } = map;
-  for (const tag of map.querySelectorAll('#marker, .name, .bubble')) {
+  for (const tag of map.querySelectorAll('#marker, #name-tag, .name, .bubble')) {
     if (tag.hidden) continue;
-    const { x, y } = positions[tag.dataset.who ?? selected];
+    const { x, y } = tag.dataset.who === 'you' ? feet : positions[tag.dataset.who ?? selected];
     const left = x / 960 * width;
     const edge = tag.offsetWidth / 2 + 6;
     const centre = Math.max(edge, Math.min(width - edge, left));
-    tag.style.top = Math.max(tag.offsetHeight + 4, (y - 78) / 600 * height) + 'px';
+    const above = (y - (tag.id === 'name-tag' ? 67 : 78)) / 600 * height;
+    const below = tag === ownBubble && above < tag.offsetHeight + 4;
+    tag.classList.toggle('below', below);
+    tag.style.top = (below ? y / 600 * height + 13 : Math.max(tag.offsetHeight + 4, above)) + 'px';
     tag.style.left = centre + 'px';
     tag.style.setProperty('--tail', edge + left - centre - 10 + 'px');
   }

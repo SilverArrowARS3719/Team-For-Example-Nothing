@@ -31,11 +31,11 @@
 
     <div class="game">
       <section class="panel world" aria-label="Neighbourhood">
-        <div id="map" aria-label="Hawker centre, MRT, void deck and school. Choose a neighbour here or from the portrait buttons.">
+        <div id="map" aria-label="Hawker centre, MRT, void deck and school. Walk with WASD, the arrow keys or a tap on a path. Choose a neighbour here or from the portrait buttons.">
           <button type="button" id="you" aria-label="Edit your character on the map" hidden>
-            <span id="name-tag"></span>
             <canvas id="player-sprite" width="80" height="116" aria-hidden="true"></canvas>
           </button>
+          <span id="name-tag" data-who="you"></span>
           <div id="marker" hidden></div>
           <div id="speeches" aria-live="polite"></div>
         </div>
@@ -45,7 +45,7 @@
             <path fill="#fff" d="M5 2h2v11h2V9h1v4h2v-3h1v4h2v-3h2v6h-2v3H8v-2H6v-2H4v-3H2v-1h2v1h1z"/>
             <path fill="#ffc843" d="M8 18h7v2H8z"/>
           </svg>
-          <span id="hint" role="status">Click a neighbour to whisper a rumour.</span>
+          <span id="hint" role="status">Walk with WASD, arrow keys or a tap on the path.</span>
           <span class="stat">Heard <strong id="heard">0/9</strong></span>
           <span class="stat">Believers <strong id="believers">0/9</strong></span>
         </footer>
@@ -114,8 +114,9 @@
   <dialog id="instructions" aria-labelledby="rules">
     <h2 id="rules">How to play</h2>
     <ol>
-      <li>Tap your character on the path or choose Edit to change your look.</li>
-      <li>Pick a neighbour on the map or choose their portrait. Whisper a friendly, fictional rumour.</li>
+      <li>Walk with WASD or the arrow keys, or tap a path to walk there. Tap yourself or Edit to change your look.</li>
+      <li>Pick a neighbour on the map or choose their portrait. Type a friendly, fictional rumour and press Whisper.</li>
+      <li>You’ll walk over and say it in a gold bubble. Move before you arrive to cancel and keep your draft.</li>
       <li>Watch the speech bubbles as neighbours meet. Can you get all nine to believe it in two minutes?</li>
     </ol>
     <p>A red <strong>!</strong> marks a worried neighbour. <strong>Heard</strong> counts everyone who knows the rumour. <strong>Believers</strong> counts those who think it’s true.</p>

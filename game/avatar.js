@@ -46,6 +46,35 @@ const trousers = `
 ..#ggwwwgg#########
 ..#########`;
 
+const leftStride = `
+..################
+..#ppppppppppppnn#
+..#pPPPppppnppppn#
+..#pPPppppnnnppppn#
+..#ppppppn##nnpppn#
+.#ppppppn#..#nnnnn##
+.#ppppnn#....#ppggpp#
+#ppppnnn#.....#pggww#
+#nnnnnn#.......#####
+#ppggpp#
+#pppwwwp#
+#ggwwwwg#
+.#######`;
+
+const rightStride = `
+..################
+..#ppppppppppppnn#
+..#npppppPPpppppn#
+.#nppppn#pPPppppn#
+.#ppppn#.#pppppppn#
+#ppppnn#..#ppppppn#
+#nnnnn#....#ppppnn#
+#pgppp#.....#nnnnnn#
+#pggwww#....#ppggppp#
+.######.....#ppppwwwp#
+............#ggwwwwwg#
+.............########`;
+
 const clothes = {
   'Hoodie': `
 .......##############
@@ -313,7 +342,7 @@ function mix(a, b, amount) {
   return 'rgb(' + channels.join(',') + ')';
 }
 
-export function drawAvatar(canvas, look) {
+export function drawAvatar(canvas, look, step = 0) {
   const ctx = canvas.getContext('2d');
   const size = canvas.width / 40;
   const s = colours.skin[look.skin], h = colours.hairColour[look.hairColour], b = colours.topColour[look.topColour];
@@ -328,6 +357,7 @@ export function drawAvatar(canvas, look) {
   };
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   function layer(x, y, pixels) {
+    if (step) y--;
     for (const row of pixels.trim().split('\n')) {
       for (let i = 0; i < row.length; i++) {
         if (row[i] === '.') continue;
@@ -341,7 +371,7 @@ export function drawAvatar(canvas, look) {
   const style = options.hair[look.hair];
   const outfit = options.outfit[look.outfit];
   const accessory = options.accessory[look.accessory];
-  layer(10, 45, trousers);
+  layer(10, 45, step < 0 ? leftStride : step > 0 ? rightStride : trousers);
   layer(7, 29, clothes[outfit]);
   if (style === 'Twin buns') {
     for (const x of [1, 26]) layer(x, 2, `

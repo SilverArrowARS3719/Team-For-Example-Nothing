@@ -4,7 +4,7 @@ import { characters } from '../brain/characters.js';
 import { createBrain, emptyData } from '../brain/brain.js';
 import { askFake } from '../brain/ai.js';
 import { character, drawAvatar, options, shuffle } from './avatar.js';
-import { positionsAt, newConversations } from './town.js';
+import { positionsAt, newConversations, onPath, walkTo, beside } from './town.js';
 
 test('a saved character keeps its name and look and rejects invalid choices', () => {
   const saved = { ...character(), name: '  Jamie  ', skin: 3, hair: 2, outfit: 1, accessory: 2 };
@@ -40,6 +40,64 @@ test('every haircut, outfit and accessory fits the player pixel grid', () => {
       for (const accessory of options.accessory.keys()) {
         drawAvatar(canvas, character({ hair, outfit, accessory }));
         assert.ok(pixels > 0);
+      }
+    }
+  }
+});
+
+test('walking alternates two strides and returns to the same standing pose', () => {
+  let pixels;
+  const ctx = {
+    clearRect() { pixels = []; },
+    fillRect(x, y) {
+      assert.ok(this.fillStyle && x >= 0 && x < 80 && y >= 0 && y < 116);
+      pixels.push([x, y, this.fillStyle]);
+    },
+  };
+  const poses = [0, 1, -1, 0].map(step => {
+    drawAvatar({ width: 80, height: 116, getContext: () => ctx }, character({ hair: 4 }), step);
+    return JSON.stringify(pixels);
+  });
+  assert.equal(new Set(poses).size, 3);
+  assert.equal(poses[0], poses[3]);
+});
+
+test('walking stays on the paths and routes around buildings to a tap', () => {
+  assert.deepEqual(onPath(0, 270), { x: 48, y: 270 });
+  assert.deepEqual(onPath(999, 600), { x: 912, y: 586 });
+  assert.deepEqual(onPath(200, 150), { x: 200, y: 244 });
+  assert.deepEqual(onPath(510, 0), { x: 510, y: 144 });
+  let feet = { x: 480, y: 156 };
+  for (const goal of [{ x: 180, y: 266 }, { x: 780, y: 566 }, { x: 460, y: 400 }, { x: 480, y: 156 }]) {
+    for (let i = 0; i < 150; i++) {
+      const next = walkTo(feet, goal, 8);
+      assert.ok(Math.hypot(next.x - feet.x, next.y - feet.y) <= 8.001);
+      assert.deepEqual(onPath(next.x, next.y), next);
+      feet = next;
+    }
+    assert.deepEqual(feet, goal);
+  }
+});
+
+test('a player can reach the side of each moving listener from either end of town', () => {
+  for (const start of [0, 10000, 17500, 24750, 38800, 56200]) {
+    for (const { id } of characters) {
+      for (let feet of [{ x: 48, y: 250 }, { x: 912, y: 566 }]) {
+        let arrived = false;
+        for (let ms = start; ms < start + 8000; ms += 40) {
+          const people = positionsAt(ms);
+          const listener = people[id];
+          const target = beside(feet, listener, people);
+          feet = walkTo(feet, target, 10);
+          assert.deepEqual(onPath(feet.x, feet.y), feet);
+          if (feet.x === target.x && feet.y === target.y) {
+            assert.ok(Math.abs(feet.x - listener.x) >= 40);
+            assert.ok(Math.hypot(feet.x - listener.x, feet.y - listener.y) <= 64);
+            arrived = true;
+            break;
+          }
+        }
+        assert.ok(arrived, id + ' at ' + start);
       }
     }
   }

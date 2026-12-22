@@ -121,7 +121,7 @@ export function setupCharacter() {
       }
       you.hidden = edit.hidden = false;
       dialog.close();
-      enter(true);
+      enter(step => drawAvatar(byId('player-sprite'), current, step));
     };
     open();
   });
