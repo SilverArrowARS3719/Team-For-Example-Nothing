@@ -79,6 +79,24 @@ export function setupSound(button) {
   return (round, now) => play(cue(round, now));
 }
 
+// Count distance across frames so slow walks animate but crowd nudges don't.
+export function walking(actor, position, time) {
+  const { x, y } = position;
+  actor.stride ??= position;
+  actor.turnX ??= x;
+  if (Math.hypot(x - actor.stride.x, y - actor.stride.y) >= 3) {
+    actor.stride = position;
+    actor.walkUntil = time + 100;
+  }
+  if (Math.abs(x - actor.turnX) >= 5 && time >= (actor.turnAfter ?? 0)) {
+    const left = x < actor.turnX;
+    if (left !== actor.sprite.flipX) actor.turnAfter = time + 120;
+    actor.sprite.flipX = left;
+    actor.turnX = x;
+  }
+  return time < (actor.walkUntil ?? 0);
+}
+
 export function sprintTrail(graphics, time, from, { x, y }, colour) {
   const stride = Math.hypot(x - from.x, y - from.y);
   const radius = 54 + Math.sin(time / 85) * 5;

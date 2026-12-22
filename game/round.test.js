@@ -84,6 +84,17 @@ test('a listener stops for the player and a new witness sends the messenger else
   assert.equal(r.contact, null);
 });
 
+test('a messenger and a moving neighbour pause together once in talking range', () => {
+  const r = begin();
+  r.speed = 4;
+  r.messenger = 'mei';
+  r.contact = 'siti';
+  const people = { ...positionsAt(0), mei: { x: 823, y: 278 }, siti: { x: 864, y: 278 } };
+  const next = moveTown(r, people, 1700, 16, null);
+  assert.deepEqual(next.mei, people.mei);
+  assert.deepEqual(next.siti, people.siti);
+});
+
 test('the school objective tracks the three named believers, not only the count', () => {
   const r = begin(1);
   r.convinced = ['ravi', 'jiahui', 'lim'];

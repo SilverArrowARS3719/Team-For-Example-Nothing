@@ -129,7 +129,7 @@ export function walkTo(feet, goal, step) {
     if (feet.x !== crossing(feet.x)) {
       x = 480;
       y = feet.y;
-    } else x = row(y) ? 480 : crossing(x);
+    } else x = row(y) ? feet.x : crossing(x);
   }
   const d = distance(feet, { x, y });
   if (d <= step) return { x, y };
@@ -143,7 +143,7 @@ export function beside(feet, listener, people) {
   if (x - sides[0].x < 40) return sides[1];
   if (sides[1].x - x < 40) return sides[0];
   const score = spot => {
-    const crowded = Object.values(people).some(p => distance(p, spot) < 40);
+    const crowded = Object.values(people).some(p => p !== feet && distance(p, spot) < 40);
     return distance(feet, spot) + (crowded ? 120 : 0);
   };
   return score(sides[0]) < score(sides[1]) ? sides[0] : sides[1];

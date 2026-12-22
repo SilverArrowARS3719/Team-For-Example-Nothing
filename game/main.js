@@ -1,5 +1,5 @@
 import * as connection from './connection.js';
-import { showCatch, sprintTrail } from './effects.js';
+import { showCatch, sprintTrail, walking } from './effects.js';
 import { newConversations, onPath, positionsAt, walkTo } from './town.js';
 import { setupCharacter } from './creator.js';
 import { missions, startRound, observe, advance, talk, moveTown } from './round.js';
@@ -448,6 +448,7 @@ function update(time, delta) {
   const now = Date.now();
   if (ended()) return;
   const before = { ...feet };
+  const beforeRaj = people.raj;
   movePlayer(people, time, delta);
   // Continue each step from the same position the player sees after a sidestep.
   people = watching ?? moveTown(round, people, now, Math.min(delta, 60), you.hidden ? null : feet, ownBubble?.dataset.listener, before);
@@ -477,19 +478,17 @@ function update(time, delta) {
   if (pursuit()) tracks.clear();
   if (animated) {
     sprintTrail(tracks, time, before, feet, 0xffd033);
-    sprintTrail(tracks, time, actors.get('raj'), people.raj, 0xf6372e);
+    sprintTrail(tracks, time, beforeRaj, people.raj, 0xf6372e);
   }
   for (const [id, actor] of actors) {
     const { column, sprite, shadow, reaction } = actor;
     const { x, y } = people[id];
     const guard = id === 'raj' && pursuit();
     const surprised = now < actor.reactUntil;
-    const moving = x !== actor.x || y !== actor.y;
-    actor.x = x;
-    actor.y = y;
-    if (x !== sprite.x) sprite.flipX = x < sprite.x;
-    if (!moving) sprite.flipX = ownBubble?.dataset.listener === id ? feet.x < x : x === 233 || x === 780;
-    if (guard && !moving) sprite.flipX = feet.x < x;
+    const moving = walking(actor, people[id], time);
+    if (!moving && (guard || ownBubble?.dataset.listener === id)) {
+      if (Math.abs(feet.x - x) >= 3) sprite.flipX = feet.x < x;
+    } else if (!moving && (x === 233 || x === 780)) sprite.flipX = true;
     const step = moving ? [0, 9, 0, 18][Math.floor(now / (guard ? 72 : surprised ? 88 : 145) + column) % 4] : 0;
     const bounce = guard && animated ? Math.abs(Math.sin(time / 46)) * (moving ? 5 : 3) : 0;
     sprite.setPosition(x, y - bounce).setDepth(guard ? 650 : y).setFrame(column + step);
