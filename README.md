@@ -2,7 +2,7 @@
 
 Whisper one rumour and watch it spread. The first page lets you pick between two versions of the game:
 
-- **2D:** pixel-art Boon Lay with nine neighbours and two-minute rounds. Code in `game/` and `brain/`.
+- **2D** takes you to a 30-second demo with nine neighbours in pixel-art Boon Lay. Open `/2d/index.html` directly for two-minute rounds. Code in `game/` and `brain/`.
 - **3D:** walk around Boon Lay, Lakeside and Chinese Garden with a hundred neighbours. Code in `src/` and `3d/`.
 
 ```bash
