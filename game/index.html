@@ -47,7 +47,19 @@
             <label for="meter">Suspicion <span id="risk-level">0%</span></label>
             <progress id="meter" max="100" value="0"></progress>
           </div>
-          <time id="timer" aria-label="Time remaining">2:00</time>
+          <div id="clock">
+            <button type="button" id="sound" aria-label="Timer sounds" aria-pressed="true">
+              <svg viewBox="0 0 24 24" width="23" aria-hidden="true" fill="currentColor">
+                <path d="M2 8h4V6h3V4h3v16H9v-2H6v-2H2z"/>
+                <path class="waves" d="M14 8h2v2h2v4h-2v2h-2v-2h1v-4h-1zm4-4h2v2h2v3h1v6h-1v3h-2v2h-2v-3h2V7h-2z"/>
+                <path class="muted" d="M15 8l7 8m0-8-7 8" fill="none" stroke="currentColor" stroke-width="2.5"/>
+              </svg>
+            </button>
+            <div id="countdown">
+              <time id="timer" role="timer" aria-label="Time remaining">2:00</time>
+              <div id="time-left"></div>
+            </div>
+          </div>
         </div>
         <div id="map" aria-label="Hawker centre, MRT, void deck and school. Walk with WASD, the arrow keys or a tap on a path. Choose a neighbour here or from the portrait buttons.">
           <button type="button" id="you" aria-label="Edit your character on the map" hidden>
@@ -128,6 +140,20 @@
     <div id="stock"></div>
     <p>Earn one coin per believer and a bonus for completing your mission. Take off a costume to see your original outfit.</p>
   </dialog>
+  <dialog id="caught" aria-labelledby="caught-title">
+    <form method="dialog">
+      <button type="submit" aria-label="Continue to the newspaper">
+        <span id="caught-title">Caught!</span>
+        <span class="catch-scene" aria-hidden="true">
+          <span class="catch-burst"></span>
+          <span class="catch-raj"></span>
+          <canvas id="caught-you" width="80" height="116"></canvas>
+          <span class="catch-shock">!</span>
+        </span>
+        <span class="catch-quote">“Aha! So it was you!”</span>
+      </button>
+    </form>
+  </dialog>
   <dialog id="paper" aria-labelledby="headline">
     <div class="masthead">The Strait-Up Times</div>
     <div class="dateline"><span>Boon Lay &nbsp; / &nbsp; Special edition</span><span id="edition"></span></div>
@@ -173,7 +199,7 @@
     <h2 id="rules">How to play</h2>
     <ol>
       <li>Walk with WASD or the arrow keys, or tap a path to walk there. Tap yourself or Edit to change your look.</li>
-      <li>Choose a flag mission and a neighbour. Type a friendly, fictional story. Your first whisper starts two minutes on the clock.</li>
+      <li>Choose a flag mission and a neighbour. Type a friendly, fictional story. Your first whisper starts the two-minute clock. Tap the speaker to mute or unmute the countdown.</li>
       <li>Tell more people to speed things up. Watch for Ravi’s group message. Every extra whisper adds 18 suspicion.</li>
       <li>Ask someone who heard it from a neighbour for an alibi. Deny it to lower suspicion, but people you told yourself will report you!</li>
       <li>At 100% suspicion, run from Mr Raj for 14 seconds. An alibi saves you if he catches you. Complete the mission and stay free until time runs out.</li>

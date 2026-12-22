@@ -384,8 +384,14 @@ body:has(dialog[open]) { overflow: hidden; }
 #meter::-webkit-progress-bar { background: #17151b; }
 #meter::-webkit-progress-value { background: repeating-linear-gradient(90deg,#ff735e 0 13px,#b33831 13px 15px); }
 #meter::-moz-progress-bar { background: #ff735e; }
-#timer { font: 36px/1 var(--pixel); text-align: center; color: #fff1bd; min-width: 71px; }
-#timer.urgent, #risk.hot label { color: #ff8979; }
+#clock { display: flex; align-items: center; color: var(--gold); }
+#sound { display: grid; place-items: center; color: inherit; width: 42px; height: 44px; padding: 0; border: none; }
+#sound[aria-pressed="false"] { color: var(--ink); }
+#sound[aria-pressed="false"] .waves, #sound[aria-pressed="true"] .muted { display: none; }
+#countdown { width: 76px; text-align: center; color: #ffe298; background: #19151a; border-radius: 5px; }
+#timer { display: block; font: 38px/1 var(--pixel); }
+#time-left { height: 5px; background: currentColor; transform-origin: left; border-radius: 2px; }
+#countdown.urgent, #risk.hot label { color: #ff8979; }
 #alert {
   position: absolute; z-index: 5; top: 3%; left: 50%; transform: translateX(-50%);
   width: max-content; max-width: 94%; padding: 6px 14px; border: 2px solid #fff6ce;
@@ -448,6 +454,80 @@ body:has(dialog[open]) { overflow: hidden; }
 #stock button:enabled, #again { background: var(--gold); color: #352019; border-color: #fff3c5; }
 #shop p { font-size: 14px; }
 
+/* The catch uses the same walking frames and outfit as the chase. */
+#caught {
+  width: min(92vw, 590px, 127dvh); padding: 0; border: 4px solid #ffde83;
+  background: #952b30; border-radius: 14px; overflow: hidden;
+  box-shadow: 0 0 0 5px #261a2a, 0 9px 0 5px #130f21;
+}
+#caught::backdrop { background: #211328bc; backdrop-filter: blur(3px); }
+#caught button {
+  display: block; position: relative; width: 100%; aspect-ratio: 1.6; border: 0;
+  padding: 0; font-family: var(--pixel); container-type: inline-size; color: #fff3ce;
+  background: radial-gradient(#ffbe6a4d 1px,transparent 1.5px) 0 0 / 9px 9px,
+    repeating-conic-gradient(from 4deg at 50% 68%,#ffbf511f 0deg 9deg,transparent 9deg 18deg),
+    radial-gradient(ellipse at 50% 74%,#ff8940,#c53329 58%,#6a1937);
+  outline-offset: -5px;
+}
+#caught-title {
+  position: absolute; top: 3%; left: 0; width: 100%; text-transform: uppercase;
+  font-size: 20cqw; line-height: .95; transform: rotate(-5deg); letter-spacing: .015em;
+  -webkit-text-stroke: 1.6cqw #281d2c; paint-order: stroke fill;
+  text-shadow: 0 1.4cqw #301e2c; z-index: 2;
+}
+.catch-scene { position: absolute; inset: 31% 0 17%; }
+.catch-scene::before {
+  content: ''; position: absolute; left: 27%; width: 46%; bottom: -1%; height: 13%;
+  border-radius: 50%; background: #62132c80;
+}
+.catch-burst {
+  position: absolute; inset: -2% 17% 0; background: #ffdd56;
+  clip-path: polygon(0 50%,20% 45%,6% 5%,36% 33%,45% 0,53% 31%,85% 2%,73% 40%,100% 20%,83% 54%,98% 68%,75% 68%,85% 95%,61% 77%,51% 96%,39% 76%,8% 94%,21% 71%);
+}
+.catch-raj, #caught-you {
+  position: absolute; bottom: 3%; height: 94%; width: auto; transform-origin: 50% 100%;
+}
+.catch-raj { left: 30%; aspect-ratio: 197/291; background: url('/neighbours.png') 37.5% 0 / 900% 300%; }
+#caught-you { left: 50%; height: 89%; image-rendering: pixelated; transform: rotate(6deg); }
+.catch-shock {
+  position: absolute; top: -16%; left: 71%; transform: rotate(15deg); font-size: 14cqw;
+  line-height: 1; color: #fffccc; -webkit-text-stroke: 1.4cqw #341c29; paint-order: stroke fill;
+}
+.catch-quote {
+  position: absolute; bottom: 3%; left: 50%; transform: translateX(-50%); white-space: nowrap;
+  font-size: 5.7cqw; line-height: 1; padding: 1% 5%; border-radius: 5px; background: #281d2c;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .catch-raj { animation: grab .54s ease-out both, strides .16s steps(1) 2; }
+  #caught-you { animation: recoil .48s .32s ease-out both; }
+  .catch-burst, .catch-shock { animation: impact .35s .32s cubic-bezier(.2,.85,.33,1.42) both; }
+  #caught-title { animation: stamp .32s .38s ease-out both; }
+  .catch-quote { animation: reply .24s .66s ease-out both; }
+  #map.pursuit #alert { animation: warn .24s ease-out; }
+}
+@keyframes grab {
+  0% { transform: translateX(-260%) rotate(12deg); }
+  65% { transform: translateX(10%) rotate(9deg); }
+  84% { transform: translateX(-5%) rotate(-4deg); }
+}
+@keyframes strides {
+  0% { background-position-y: 50%; }
+  25%, 75% { background-position-y: 0; }
+  50% { background-position-y: 100%; }
+}
+@keyframes recoil {
+  0% { transform: translateX(-9%); }
+  35% { transform: translate(15%, -24%) rotate(19deg); }
+  75% { transform: translateY(2%) rotate(1deg); }
+}
+@keyframes impact { from { scale: 0; } }
+@keyframes stamp {
+  0% { opacity: 0; scale: 1.75; }
+  68% { opacity: 1; scale: .91; }
+}
+@keyframes reply { from { opacity: 0; translate: 0 20%; } }
+@keyframes warn { from { opacity: 0; translate: 0 -10px; } }
+
 /* End-of-round front page */
 #paper {
   background: #faecc6; color: #271f1b; width: min(690px,94vw); padding: clamp(16px,3vw,30px);
@@ -485,7 +565,11 @@ body:has(dialog[open]) { overflow: hidden; }
   #mission svg { width: 16px; }
   #mission small, #risk label { font-size: 11px; }
   #mission b { font-size: 17px; }
-  #timer { font-size: 25px; min-width: 43px; }
+  #countdown { width: 48px; }
+  #timer { font-size: 26px; }
+  #sound { width: 33px; }
+  #sound svg { width: 19px; }
+  #time-left { height: 3px; }
   #risk { width: 30%; }
   #risk label { flex-wrap: wrap; gap: 1px; }
   #stock { gap: 6px; }

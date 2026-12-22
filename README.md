@@ -2,7 +2,9 @@
 
 Whisper a rumour in a pixel-art Singapore neighbourhood. Get nine neighbours talking, see how the story changes and stay ahead of Mr Raj for two minutes.
 
-## Play the demo
+**[Play Living Singapore in your browser](https://living-singapore.vercel.app/)**. The public demo runs the neighbourhood and Demo AI in each player's tab. No login or API key is needed. Choose the flag and try **One little whisper** to win over all nine neighbours.
+
+## Run locally
 
 Use Node 22.9 or newer. Start **one** brain in a terminal at the repo root.
 
@@ -28,8 +30,9 @@ Open [Living Singapore](http://127.0.0.1:5173/) and keep that tab open. Choose a
 2. Choose a neighbour on the map or from the portraits and press **Whisper**. Your character walks over and speaks in a gold bubble. Move or select another neighbour to cancel the walk. The two-minute clock starts when you deliver the first whisper.
 3. Watch people rush to the landmark in your story. Ravi forwards it once in **Boon Lay Kakis**. The green chat button shows this fictional group. No messages leave the game.
 4. A gold **!** marks someone you told directly. A red **!** marks someone who heard it from another neighbour. **Ask source** on a red witness to get an alibi that protects you from one catch. **Deny it** lowers suspicion by 18 with a red witness and raises it by 20 with a gold one. Each witness reacts to a denial once.
-5. Time, word of mouth and Mr Raj hearing the story all raise suspicion. Each extra whisper adds another 18 points. At 100% you have three seconds to get moving. Use the paths to outrun Mr Raj for 14 seconds or until time runs out. The clock keeps running in menus.
-6. Getting caught without an alibi ends the round. **The Strait-Up Times** prints your result with a photo of the town. Earn a coin per believer plus a bonus if you complete the mission and stay free. Open the coin button to buy or equip costumes. Coins and outfits are saved in this browser. **Play again** starts fresh, even with the same rumour.
+5. Time, word of mouth and Mr Raj hearing the story all raise suspicion. Each extra whisper adds another 18 points. At 100% you have three seconds to get moving. Follow the gold ring under your player and outrun Mr Raj for 14 seconds or until time runs out. The clock keeps running in menus.
+6. The clock beeps at 60, 30 and 15 seconds remaining, then every second for the final ten. Listen for double beeps in the last five seconds. Tap the speaker to mute or restore sounds. The game respects your device's reduced motion setting.
+7. Getting caught without an alibi ends the round. Tap the catch scene to skip ahead. **The Strait-Up Times** prints your result with a photo of the town. Earn a coin per believer plus a bonus if you complete the mission and stay free. Open the coin button to buy or equip costumes. Coins and outfits are saved in this browser. **Play again** starts fresh, even with the same rumour.
 
 | Mission | Goal | Bonus |
 | --- | --- | --- |
@@ -40,6 +43,10 @@ Open [Living Singapore](http://127.0.0.1:5173/) and keep that tab open. Choose a
 **Demo AI** uses local dialogue and needs no key or internet after installation. Run one playable tab. During a round it sends the nine positions once a second and reads the brain over HTTP. Tabs in the same browser profile share a host lock. Use the [viewer link](http://127.0.0.1:5173/?watch) to watch the neighbours, story and counts on the same computer without sending positions.
 
 Run `npm test` in each directory. The game tests simulate the walks against the offline brain, including different first listeners and start times.
+
+## Build the public demo
+
+Run `npm --prefix game ci` and `npm --prefix game run build` at the repo root. Serve the contents of `game/dist/` at the root of a static site. The build copies the game, the in-browser simulation and the local font and Phaser assets. The HTTP server, OpenAI integration and `.env` stay on your computer. The viewer link is for the local shared server only.
 
 ## Optional real brain
 

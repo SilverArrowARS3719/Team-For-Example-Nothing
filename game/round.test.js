@@ -5,9 +5,45 @@ import { createBrain, emptyData } from '../brain/brain.js';
 import { characters } from '../brain/characters.js';
 import { positionsAt, onPath } from './town.js';
 import { character, drawAvatar } from './avatar.js';
+import { countdown } from './effects.js';
 import { startRound, observe, talk, suspicion, advance, moveTown, result, locationFor, inventory, purchase } from './round.js';
 
 const begin = (mission = 0) => startRound(mission, { player: 'Jo', text: 'Free chicken rice', characterId: 'mei' }, 1, 0);
+
+test('countdown uses real time without replaying missed beeps or overlapping the pursuit warning', () => {
+  const r = begin();
+  const cue = countdown();
+  assert.equal(cue(r, 1), 'start');
+  assert.equal(cue(r, 300), null);
+  assert.equal(cue(r, 60001), 'mark');
+  assert.equal(cue(r, 60201), null);
+  assert.equal(cue(r, 90001), 'mark');
+  assert.equal(cue(r, 110001), 'tick');
+  assert.equal(cue(r, 110555), null);
+  assert.equal(cue(r, 115001), 'double');
+  r.phase = 'warning';
+  r.chaseAt = 118050;
+  assert.equal(cue(r, 115050), 'warning');
+  assert.equal(cue(r, 115985), null);
+  assert.equal(cue(r, 116060), 'warning');
+  r.phase = 'chase';
+  assert.equal(cue(r, 118100), 'run');
+  r.phase = 'caught';
+  assert.equal(cue(r, 118300), 'caught');
+  assert.equal(cue(r, 119400), null);
+  assert.equal(cue(begin(), 80), 'start');
+});
+
+test('a countdown mark does not play over the start of the chase', () => {
+  const cue = countdown();
+  const r = { ...begin(), phase: 'chase', chaseAt: 104900 };
+  assert.equal(cue(r, 104950), 'run');
+  assert.equal(cue(r, 105120), null);
+  assert.equal(cue(r, 110100), 'tick');
+  r.phase = 'time';
+  assert.equal(cue(r, 120000), 'time');
+  assert.equal(cue(r, 120200), null);
+});
 
 test('evidence changes the outcome and a direct witness sees through a denial', () => {
   const r = begin();
@@ -77,6 +113,24 @@ test('a catch loses, escaping wins, and the hardest mission checks direct source
   assert.ok(result(hard).won);
   hard.trail.push({ from_id: null, to_id: 'raj' });
   assert.equal(result(hard).won, false);
+});
+
+test('Raj spots the player, winds up in place, then runs down the path towards them', () => {
+  const r = begin();
+  const town = positionsAt(6100);
+  const player = { x: 350, y: town.raj.y };
+  r.risk = 100;
+  advance(r, 0, 170);
+  const warning = moveTown(r, town, 2000, 100, player);
+  assert.deepEqual(warning.raj, town.raj);
+  advance(r, 3000, 170);
+  const chase = moveTown(r, warning, 3100, 100, player);
+  assert.ok(chase.raj.x > warning.raj.x);
+  assert.equal(chase.raj.y, player.y);
+  advance(r, 3300, 15);
+  assert.equal(r.phase, 'chase');
+  advance(r, 3900, 15);
+  assert.equal(r.phase, 'caught');
 });
 
 test('a live crowd uses paths, rushes to the story and can reach everyone in two minutes', async () => {

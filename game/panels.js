@@ -1,6 +1,8 @@
 import { missions, result, suspicion } from './round.js';
+import { setupSound } from './effects.js';
 
 const byId = id => document.getElementById(id);
+const sound = setupSound(byId('sound'));
 const set = (id, text) => {
   if (byId(id).textContent !== String(text)) byId(id).textContent = text;
 };
@@ -69,15 +71,26 @@ export function clock(r, now) {
   byId('mission').classList.toggle('met', !!met);
   if (r) set('mission-goal', met ? 'Goal met! Stay free until 0:00' : missions[r.mission].goal);
   const seconds = r ? Math.max(0, Math.ceil((r.ends - now) / 1000)) : 120;
-  set('timer', Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0'));
-  byId('timer').classList.toggle('urgent', seconds <= 15);
+  const display = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+  const timer = byId('timer');
+  const urgent = seconds <= 15;
+  if (urgent && display !== timer.textContent && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    timer.animate([{ transform: 'scale(1.15)' }, { transform: 'scale(1)' }], { duration: 240, easing: 'ease-out' });
+  }
+  set('timer', display);
+  byId('countdown').classList.toggle('urgent', urgent);
+  byId('time-left').style.transform = 'scaleX(' + seconds / 120 + ')';
+  if (r) sound(r, now);
   const safe = r?.phase === 'safe' || r?.phase === 'time';
   const risk = r && !safe ? suspicion(r, now) : 0;
   set('risk-level', safe ? 'Safe' : risk + '%');
   byId('meter').value = risk;
   byId('risk').classList.toggle('hot', risk >= 75);
   if (r?.phase === 'warning') announce('Mr Raj spotted you! Run in ' + Math.ceil((r.chaseAt - now) / 1000), 1100, true);
-  else if (r?.phase === 'chase') announce('Run from Mr Raj!  ' + Math.ceil((r.chaseAt + 14000 - now) / 1000) + 's', 1100, true);
+  else if (r?.phase === 'chase') {
+    const remaining = Math.min(seconds, Math.ceil((r.chaseAt + 14000 - now) / 1000));
+    announce('Run from Mr Raj!  ' + remaining + 's', 1100, true);
+  }
   else if (!r || now >= alertUntil) byId('alert').hidden = true;
 }
 
@@ -113,7 +126,7 @@ export function newspaper(r, feet, names) {
   set('report', r.player + ' whispered “' + r.text + '” to ' + names[r.trail[0].to_id] + '. ' + ending);
   set('quote', last ? 'By the time it reached ' + names[last.to_id] + ' it was “' + last.text + '”' : 'The story never changed hands.');
   set('summary', r.trail.length + ' heard  ·  ' + r.believers + ' believed');
-  set('earnings', '+' + coins + ' coins');
+  set('earnings', '+' + coins + (coins === 1 ? ' coin' : ' coins'));
   snapshot(feet);
   byId('paper').showModal();
   return coins;
