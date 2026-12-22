@@ -130,4 +130,72 @@ test('HTTP: whisper works and bad input is rejected', async (t) => {
   assert.equal(await post('/positions', { mei: { x: 'a', y: 1 } }), 400);
   assert.equal(await post('/positions', { mei: { x: 1, y: 1 } }), 200);
   assert.equal((await (await fetch(`${url}/state`)).json()).rumours.length, 1);
+  const story = { player: 'Sam', characterId: 'mei', text: 'Free kaya toast' };
+  assert.equal(await post('/whisper', { ...story, startRound: 'yes' }), 400);
+  assert.equal(await post('/whisper', { ...story, startRound: true }), 200);
+  assert.equal(await post('/whisper', story), 400);
+  assert.equal(await post('/whisper', { ...story, roundId: 2, text: 'different' }), 400);
+  assert.equal(await post('/whisper', { ...story, roundId: 2, characterId: 'lim' }), 200);
+  assert.equal(await post('/finish', { roundId: 1 }), 400);
+  assert.equal(await post('/finish', { roundId: 2 }), 200);
+  assert.equal(await post('/whisper', { ...story, roundId: 2 }), 400);
+  assert.equal(await post('/whisper', { ...story, text: 'A new story' }), 200);
+  assert.equal(brain.state().round, null);
+});
+
+test('new rounds isolate repeat stories and let Ravi forward once from his own memory', async () => {
+  const t = setup();
+  const start = { player: 'Sam', characterId: 'ravi', text: 'Free kaya toast', startRound: true };
+  const first = t.brain.whisper(start);
+  await t.meet('ravi');
+  const state = t.brain.state();
+  assert.equal(state.round.id, first.rumourId);
+  assert.equal(state.round.forward.to, 'jiahui');
+  assert.deepEqual(state.rumours[0].convinced.sort(), ['jiahui', 'ravi']);
+  assert.deepEqual(state.spread.map(s => [s.from_id, s.to_id]), [[null, 'ravi'], ['ravi', 'jiahui']]);
+  await t.meet('ravi');
+  assert.equal(t.brain.state().spread.length, 2);
+  const second = t.brain.whisper(start);
+  assert.notEqual(second.rumourId, first.rumourId);
+  assert.equal(t.brain.state().rumours.at(-1).believers, 1);
+  assert.equal(t.brain.state().round.forward, null);
+  await t.meet('ravi', 'mei');
+  assert.deepEqual(t.calls.at(-1)[2].map(m => m.rumour_id), [second.rumourId]);
+  assert.equal(t.brain.finish(first.rumourId), false);
+  assert.equal(t.brain.finish(second.rumourId), true);
+  await t.meet('mei', 'tan');
+  assert.equal(t.calls.length, 1);
+});
+
+test('offline retellings change with the teller without losing the original story', async () => {
+  const t = setup();
+  whisper(t, 'mei', 'Free kaya toast!');
+  await t.meet('mei', 'lim');
+  await t.meet('lim', 'ravi');
+  const trail = t.brain.state().spread;
+  assert.equal(new Set(trail.map(s => s.text)).size, 3);
+  assert.match(trail.at(-1).text, /Free kaya toast/);
+  await t.meet('mei', 'lim');
+  await t.meet('lim', 'ravi');
+  const reactions = t.brain.state().conversations.slice(-2).flatMap(c => c.dialogue.map(d => d.line));
+  assert.ok(new Set(reactions).size >= 3);
+  assert.equal(t.brain.state().spread.length, 3);
+});
+
+test('a late reply cannot cross a replay or the two-minute deadline', async () => {
+  let release;
+  const t = setup((...args) => new Promise(resolve => { release = () => resolve(askFake(...args)); }));
+  const start = { player: 'Sam', characterId: 'mei', text: 'Free kopi', startRound: true };
+  t.brain.whisper(start);
+  const old = t.meet('mei', 'lim');
+  t.brain.whisper(start);
+  release();
+  await old;
+  assert.equal(t.brain.state().conversations.length, 0);
+  const last = t.meet('mei', 'lim');
+  t.clock += 90000;
+  release();
+  await last;
+  assert.equal(t.brain.state().rumours.at(-1).heard, 1);
+  assert.ok(t.brain.state().round.finished);
 });

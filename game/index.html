@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en-SG">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Living Singapore</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="phaser.js"></script>
+  <script type="module" src="main.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>
+        <svg viewBox="0 0 28 25" aria-hidden="true" fill="currentColor">
+          <path d="M4 1h17v2h2v2h2v12h-2v2h-2v2h-9v2H9v2H4v-6H2v-2H0V5h2V3h2z"/>
+          <path fill="#fc6359" d="M4 3h17v2h2v12h-2v2H11v2H8v2H6v-6H2V5h2z"/>
+          <path fill="#c33642" d="M4 15h17V7h2v10h-2v2H11v-2H6v-2z"/>
+          <path fill="#ffb6a4" d="M4 5h5v1H5v2H4z"/>
+          <path fill="white" d="M6 9h3v3H6zm5 0h3v3h-3zm5 0h3v3h-3z"/>
+          <path fill="#ffcb45" stroke="currentColor" d="M24 0h2v2h2v2h-2v2h-2V4h-2V2h2z"/>
+        </svg>
+        Living <span>Singapore</span>
+      </h1>
+      <div id="status" role="status">Connecting</div>
+      <button id="shop-open" type="button" aria-label="Outfit shop" title="Outfit shop">
+        <span class="coin" aria-hidden="true"></span><span id="balance">0</span>
+      </button>
+      <button id="phone-open" type="button" aria-label="Boon Lay group chat" title="Boon Lay group chat">
+        <svg viewBox="0 0 20 20" width="23" aria-hidden="true"><path fill="#58dfa3" d="M3 1h14v2h2v12h-2v2H7l-5 3v-5H0V3h3z"/><path fill="#26221f" d="M4 7h2v3H4zm5 0h2v3H9zm5 0h2v3h-2z"/></svg>
+        <span id="unread" hidden>1</span>
+      </button>
+      <button id="help" type="button" aria-label="How to play">
+        <b aria-hidden="true">?</b> <span>How to play</span>
+      </button>
+    </header>
+
+    <div class="game">
+      <section class="panel world" aria-label="Neighbourhood">
+        <div id="hud">
+          <button id="mission" type="button" aria-label="Choose a mission">
+            <svg viewBox="0 0 20 20" width="25" aria-hidden="true"><path fill="#ffcf4b" d="M2 1h2v1h7v2h7v9h-7v-2H4v8H2z"/><path fill="#e48933" d="M11 4h2v7h-2z"/></svg>
+            <span><small id="mission-name">Hawker havoc</small><b id="mission-goal">Get 6 believers</b></span>
+          </button>
+          <div id="risk">
+            <label for="meter">Suspicion <span id="risk-level">0%</span></label>
+            <progress id="meter" max="100" value="0"></progress>
+          </div>
+          <time id="timer" aria-label="Time remaining">2:00</time>
+        </div>
+        <div id="map" aria-label="Hawker centre, MRT, void deck and school. Walk with WASD, the arrow keys or a tap on a path. Choose a neighbour here or from the portrait buttons.">
+          <button type="button" id="you" aria-label="Edit your character on the map" hidden>
+            <canvas id="player-sprite" width="80" height="116" aria-hidden="true"></canvas>
+          </button>
+          <span id="name-tag" data-who="you"></span>
+          <div id="marker" hidden></div>
+          <div id="speeches" aria-live="polite"></div>
+          <div id="alert" role="status" hidden></div>
+        </div>
+        <footer>
+          <svg viewBox="0 0 20 22" aria-hidden="true" fill="currentColor">
+            <path d="M4 0h4v2h1v5h2v1h4v1h3v2h1v7h-2v4H6v-3H4v-2H2v-3H0v-4h3V2h1z"/>
+            <path fill="#fff" d="M5 2h2v11h2V9h1v4h2v-3h1v4h2v-3h2v6h-2v3H8v-2H6v-2H4v-3H2v-1h2v1h1z"/>
+            <path fill="#ffc843" d="M8 18h7v2H8z"/>
+          </svg>
+          <span id="hint" role="status">Walk with WASD, arrow keys or a tap on the path.</span>
+          <span class="stat">Heard <strong id="heard">0/9</strong></span>
+          <span class="stat">Believers <strong id="believers">0/9</strong></span>
+        </footer>
+      </section>
+
+      <form class="panel" id="whisper">
+        <h2>
+          <svg viewBox="0 0 22 20" fill="currentColor" aria-hidden="true">
+            <path d="M2 3h2v2H2zm2 2h2v2H4zm5-5h2v5H9zm7 3h2v2h-2zm-2 2h2v2h-2zM4 8h12v2h2v7h-2v2H8v-2H6v-2H4zm-4 2h2v5H0zm20 0h2v5h-2z"/>
+            <path fill="#ff8572" d="M6 10h10v7H8v-2H6z"/>
+            <path d="M6 12h10v2H6z"/>
+          </svg>
+          <span id="prompt">Start a rumour</span>
+        </h2>
+        <div id="cast" role="group" aria-label="Choose a neighbour"></div>
+        <fieldset id="draft">
+          <label for="player">Your name</label>
+          <div class="identity">
+            <input id="player" name="player" maxlength="30" value="Sam" placeholder="Enter your name" required>
+            <button id="edit-look" type="button" aria-label="Edit character" hidden>
+              <canvas id="player-face" width="80" height="68" aria-hidden="true"></canvas>Edit
+            </button>
+          </div>
+          <label for="rumour">Your rumour <span id="count">0/200</span></label>
+          <textarea id="rumour" name="text" maxlength="200" rows="3" placeholder="Free chicken rice at the hawker centre!" required></textarea>
+        </fieldset>
+        <section id="interview" hidden>
+          <h3 id="contact"></h3>
+          <p id="reply" aria-live="polite"></p>
+          <div class="talk-actions">
+            <button type="button" id="ask">Ask source</button>
+            <button type="button" id="deny">Deny it</button>
+          </div>
+          <small id="evidence">Ask a second-hand witness for an alibi.</small>
+        </section>
+        <p id="error" role="alert"></p>
+        <button type="submit" id="send" disabled>
+          <svg viewBox="0 0 19 18" fill="currentColor" aria-hidden="true">
+            <path d="M0 1h3v1h3v1h3v1h3v1h3v2h3v4h-3v2h-3v1H9v1H6v1H3v1H0v-3h1v-3h1V7H1V4H0z"/>
+            <path fill="#fff7d2" d="M3 4h3v1h3v1h3v1h3v1H4V6H3zm1 6h11v1h-3v1H9v1H6v1H3v-2h1z"/>
+          </svg>
+          <span>Whisper</span>
+        </button>
+      </form>
+    </div>
+  </main>
+  <dialog id="missions" aria-labelledby="mission-title">
+    <div class="dialog-title"><h2 id="mission-title">Pick a mission</h2><button class="close" aria-label="Close missions">×</button></div>
+    <p>Two minutes. One rumour. Stay ahead of Mr Raj.</p>
+    <div id="mission-list"></div>
+  </dialog>
+  <dialog id="phone" aria-labelledby="group-name">
+    <div class="dialog-title">
+      <div><h2 id="group-name">Boon Lay Kakis</h2><small>In-game WhatsApp group · 9 neighbours</small></div>
+      <button class="close" aria-label="Close chat">×</button>
+    </div>
+    <div id="messages"></div>
+  </dialog>
+  <dialog id="shop" aria-labelledby="shop-title">
+    <div class="dialog-title"><h2 id="shop-title">Outfit shop</h2><span class="coin" aria-hidden="true"></span><b id="shop-coins"></b><button class="close" aria-label="Close shop">×</button></div>
+    <div id="stock"></div>
+    <p>Earn one coin per believer and a bonus for completing your mission. Take off a costume to see your original outfit.</p>
+  </dialog>
+  <dialog id="paper" aria-labelledby="headline">
+    <div class="masthead">The Strait-Up Times</div>
+    <div class="dateline"><span>Boon Lay &nbsp; / &nbsp; Special edition</span><span id="edition"></span></div>
+    <h2 id="headline"></h2>
+    <div class="article">
+      <div class="press-photo"><canvas id="photo" width="640" height="400"></canvas><strong id="stamp"></strong></div>
+      <div><p id="report"></p><p id="quote"></p></div>
+    </div>
+    <div class="score"><span id="summary"></span><strong id="earnings"></strong></div>
+    <div class="actions"><button id="spend">Outfit shop</button><button id="again">Play again</button></div>
+  </dialog>
+  <dialog id="creator" aria-labelledby="creator-title">
+    <form id="wardrobe">
+      <div class="creator-heading">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="#ffce46" d="M7 3h3v5h3v3h4v3h-4v3h-3v5H7v-5H4v-3H0v-3h4V8h3zM18 0h2v3h3v2h-3v3h-2V5h-3V3h3zM19 16h2v2h2v2h-2v2h-2v-2h-2v-2h2z"/>
+          <path fill="#fffaed" d="M7 9h3v2h2v3h-2v2H7v-2H5v-3h2z"/>
+        </svg>
+        <h2 id="creator-title" tabindex="-1" autofocus>Create your character</h2>
+        <button id="shuffle" type="button" aria-label="Shuffle appearance" title="Shuffle appearance">
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path fill="#ffcf4b" d="M2 1h12v1h1v12h-1v1H2v-1H1V2h1z"/>
+            <path fill="#44341e" d="M3 3h3v3H3zm7 0h3v3h-3zM6.5 6.5h3v3h-3zM3 10h3v3H3zm7 0h3v3h-3z"/>
+          </svg>
+          <span>Shuffle</span>
+        </button>
+      </div>
+      <div class="customise">
+        <div class="character">
+          <div class="stage"><canvas id="preview" width="80" height="116" role="img"></canvas></div>
+          <label for="avatar-name">Your name</label>
+          <input id="avatar-name" placeholder="Enter your name" maxlength="30" pattern=".*\S.*" title="Choose a name with at least one non-space character" required>
+        </div>
+        <div id="choices"></div>
+      </div>
+      <div class="actions">
+        <button id="cancel-look" type="button" hidden>Cancel</button>
+        <button id="confirm-look" type="submit">Enter town</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="instructions" aria-labelledby="rules">
+    <h2 id="rules">How to play</h2>
+    <ol>
+      <li>Walk with WASD or the arrow keys, or tap a path to walk there. Tap yourself or Edit to change your look.</li>
+      <li>Choose a flag mission and a neighbour. Type a friendly, fictional story. Your first whisper starts two minutes on the clock.</li>
+      <li>Tell more people to speed things up. Watch for Ravi’s group message. Every extra whisper adds 18 suspicion.</li>
+      <li>Ask someone who heard it from a neighbour for an alibi. Deny it to lower suspicion, but people you told yourself will report you!</li>
+      <li>At 100% suspicion, run from Mr Raj for 14 seconds. An alibi saves you if he catches you. Complete the mission and stay free until time runs out.</li>
+    </ol>
+    <p>Use the coins you earn to unlock costumes. The clock keeps running while you read.</p>
+    <form method="dialog"><button>Got it</button></form>
+  </dialog>
+</body>
+</html>

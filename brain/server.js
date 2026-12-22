@@ -27,9 +27,9 @@ function text(value, name, max) {
   return trimmed;
 }
 
-export function createServer(brain) {
+export function createServer(brain, engine = 'Demo AI') {
   const routes = {
-    'GET /state': () => brain.state(),
+    'GET /state': () => ({ ...brain.state(), engine }),
     'POST /positions': (body) => {
       const entries = Object.entries(body ?? {});
       for (const [id, p] of entries) {
@@ -41,11 +41,23 @@ export function createServer(brain) {
     },
     'POST /whisper': (body) => {
       if (!brain.hasCharacter(body?.characterId)) throw new BadRequest('unknown characterId');
-      return brain.whisper({
+      const { startRound, roundId } = body;
+      if (startRound !== undefined && typeof startRound !== 'boolean') throw new BadRequest('invalid startRound');
+      if (roundId !== undefined && (startRound || !Number.isSafeInteger(roundId) || roundId < 1)) {
+        throw new BadRequest('invalid roundId');
+      }
+      const result = brain.whisper({
+        startRound, roundId,
         player: text(body.player, 'player', 30),
         characterId: body.characterId,
         text: text(body.text, 'text', 200),
       });
+      if (!result) throw new BadRequest('round expired or different rumour');
+      return result;
+    },
+    'POST /finish': body => {
+      if (!brain.finish(body?.roundId)) throw new BadRequest('unknown round');
+      return { ok: true };
     },
   };
 
@@ -81,7 +93,7 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     : { data: emptyData(characters) };
   const brain = createBrain({ ...store, ask: FAKE_AI ? askFake : askOpenAI });
   setInterval(() => brain.tick(), TICK);
-  createServer(brain).listen(PORT, HOST, () => {
+  createServer(brain, FAKE_AI ? 'Demo AI' : 'OpenAI').listen(PORT, HOST, () => {
     console.log(`Brain on http://${HOST}:${PORT} (AI: ${FAKE_AI ? 'fake' : 'OpenAI'}, storage: ${store.save ? 'Supabase' : 'memory only'})`);
   });
 }
