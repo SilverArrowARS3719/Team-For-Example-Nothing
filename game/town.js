@@ -39,40 +39,82 @@ export function positionsAt(ms) {
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const crossing = x => clamp(x, 445, 515);
-const row = y => y >= 544 ? 2 : y >= 244 && y <= 293 ? 1 : 0;
+// Use both edges of the paving to fit two rows of sprites.
+const midline = y => y < 424 ? 266 : 562;
+const row = y => Math.abs(y - midline(y)) <= 32 ? midline(y) : 0;
 
 export function onPath(x, y) {
-  const vertical = { x: crossing(x), y: clamp(y, 144, 586) };
-  const horizontal = { x: clamp(x, 48, 912), y: y < 424 ? clamp(y, 244, 293) : clamp(y, 544, 586) };
+  const vertical = { x: crossing(x), y: clamp(y, 144, 594) };
+  const centre = midline(y);
+  const horizontal = { x: clamp(x, 48, 912), y: clamp(y, centre - 32, centre + 32) };
   return distance({ x, y }, vertical) < distance({ x, y }, horizontal) ? vertical : horizontal;
 }
 
 export const SPACE = 41; // Foot spacing leaves neighbours inside the 64 px chat range.
 
+// Take opposite sides of the pavement as the player approaches.
+function passPlayer(player, other, { step, vertical, moving }) {
+  const centre = row(player.y);
+  // Someone standing beside the junction must leave through traffic alone.
+  const entering = other.x === crossing(other.x) && player.x !== crossing(player.x);
+  if (!moving && (centre !== row(other.y) || entering)) return;
+  if (!centre || (vertical && player.x === crossing(player.x))) {
+    if (other.x !== crossing(other.x)) return;
+    const away = moving ? Math.sign(other.x - player.x) || 1 : (player.x < 480 ? 1 : -1);
+    const space = Math.min(43, 105 - Math.abs(player.y - other.y));
+    const shift = clamp(space - away * (other.x - player.x), 0, step * 2);
+    other.x = crossing(other.x + away * shift);
+    return;
+  }
+  const gap = Math.min(31, 66 - Math.abs(player.x - other.x));
+  if (centre !== row(other.y)) {
+    // Let someone waiting just outside the junction back up along the centre path.
+    const dy = other.y - player.y;
+    other.y += Math.sign(dy) * clamp(2 * gap - Math.abs(dy), 0, step * 2);
+    return;
+  }
+  const side = player.y >= centre ? 1 : -1;
+  player.y += side * clamp(gap - side * (player.y - centre), 0, step);
+  other.y -= side * clamp(gap + side * (other.y - centre), 0, step * 2);
+}
+
 // Keep everyone on the path and give the speaker or pursuer first choice of space.
-export function makeRoom(people, player, priority) {
+export function makeRoom(people, player, priority, motion = {}) {
   const points = Object.values(people);
-  if (player) points.push(player);
   const held = people[priority];
+  const guard = motion.pursuit && people.raj;
+  if (player) points.push(player);
   for (let pass = 0; pass < 20; pass++) {
     let clear = true;
     for (let i = 1; i < points.length; i++) {
       const a = points[i];
       for (let j = 0; j < i; j++) {
         const b = points[j];
-        const dx = a.x - b.x, dy = a.y - b.y;
+        const passing = a === player && b !== guard;
+        if (passing && pass === 0 && motion.step) {
+          const px = b.x, py = b.y;
+          passPlayer(a, b, motion);
+          if (px !== b.x || py !== b.y) clear = false;
+        }
+        // Player and neighbour need 42 px side by side and 63 px head to toe.
+        // Raj still tags the player's feet during a chase.
+        const gap = passing ? 42 : SPACE;
+        const dx = a.x - b.x;
+        let dy = a.y - b.y;
+        if (passing) dy -= clamp(dy, -21, 21);
         const d = Math.sqrt(dx * dx + dy * dy);
-        if (d >= SPACE - 0.01) continue;
+        if (d >= gap - 0.01) continue;
         clear = false;
-        // Let both yield if one gets pinned against a kerb.
+        // On a straight street neighbours yield first. At the junction both can sidestep.
         let share = 0.5;
-        if (pass < 5 && held) {
-          if (a === held) share = 0;
-          if (b === held) share = 1;
+        if (passing && Math.abs(a.x - 480) > 80) share = pass < 5 ? 0 : 0.1;
+        else if (pass < 5) {
+          if (a === held || (passing && motion.moving)) share = 0;
+          else if (b === held) share = 1;
         }
         // On a head-on course, add a sideways step to break the tie.
-        const x = (dx === 0 ? 0.5 : dx / d) * (SPACE - d);
-        const y = (dy === 0 ? 0.5 : dy / d) * (SPACE - d);
+        const x = (dx === 0 ? 0.5 : dx / d) * (gap - d);
+        const y = (dy === 0 ? 0.5 : dy / d) * (gap - d);
         if (share) Object.assign(a, onPath(a.x + x * share, a.y + y * share));
         if (share < 1) Object.assign(b, onPath(b.x - x * (1 - share), b.y - y * (1 - share)));
       }
@@ -87,7 +129,7 @@ export function walkTo(feet, goal, step) {
     if (feet.x !== crossing(feet.x)) {
       x = 480;
       y = feet.y;
-    } else x = crossing(x);
+    } else x = row(y) ? 480 : crossing(x);
   }
   const d = distance(feet, { x, y });
   if (d <= step) return { x, y };

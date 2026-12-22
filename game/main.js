@@ -1,6 +1,6 @@
 import * as connection from './connection.js';
 import { showCatch, sprintTrail } from './effects.js';
-import { beside, newConversations, onPath, positionsAt, walkTo } from './town.js';
+import { newConversations, onPath, positionsAt, walkTo } from './town.js';
 import { setupCharacter } from './creator.js';
 import { missions, startRound, observe, advance, talk, moveTown } from './round.js';
 import { setupPanels, missionTitle, clock, groupChat, announce, newspaper } from './panels.js';
@@ -41,7 +41,6 @@ let nextClock = 0;
 let host = !shared;
 let sending = false;
 let feet = { x: 480, y: 156 };
-let playerPosition = feet;
 let destination, pending, drawStep, ownBubble;
 let pose = 0;
 const keys = new Set();
@@ -84,7 +83,7 @@ function updateSend() {
     single ? 'One whisper only' : known ? 'Already heard it' : 'Whisper to ' + name;
   byId('evidence').textContent = pursuit() ? 'Use WASD, arrow keys or tap a path to run!' :
     round?.alibi ? 'Alibi ready · one free escape' :
-    round?.phase === 'safe' ? 'Mr Raj is off your trail.' : 'Ask a second-hand witness for an alibi.';
+    round?.phase === 'safe' ? 'Mr Raj is off your trail.' : 'Pick a red ! and tap Ask source for an alibi.';
 }
 
 function cancelWalk() {
@@ -305,7 +304,7 @@ function create() {
     this.scale.refresh(); // Closing the wardrobe can resize the map before the first tap.
   });
   this.input.on('pointerdown', (pointer, hits) => {
-    if (you.hidden || hits.length || document.querySelector('dialog[open]')) return;
+    if (you.hidden || (hits.length && !pursuit()) || document.querySelector('dialog[open]')) return;
     document.activeElement.blur();
     cancelWalk();
     destination = onPath(pointer.worldX, pointer.worldY);
@@ -379,7 +378,7 @@ function movePlayer(positions, time, delta) {
     const amount = step / Math.hypot(dx, dy);
     feet = onPath(feet.x + dx * amount, feet.y + dy * amount);
   } else if (pending || destination) {
-    const goal = pending ? beside(feet, positions[pending.characterId], positions) : destination;
+    const goal = pending ? positions[pending.characterId] : destination;
     feet = walkTo(feet, goal, step);
     arrived = feet.x === goal.x && feet.y === goal.y;
     if (arrived) destination = null;
@@ -415,7 +414,7 @@ function changePhase(now) {
     keys.clear();
     byId('alert').hidden = true;
     request('finish', { roundId: round.id }).catch(() => {}); // The brain also expires the round on its own.
-    const report = () => reward(newspaper(round, playerPosition, names));
+    const report = () => reward(newspaper(round, feet, names));
     if (round.phase === 'caught') showCatch(report);
     else report();
   }
@@ -425,7 +424,6 @@ byId('again').onclick = () => {
   byId('paper').close();
   round = null;
   feet = { x: 480, y: 156 };
-  playerPosition = feet;
   people = positionsAt(Date.now());
   you.style.left = '50%';
   you.style.top = '26%';
@@ -449,16 +447,15 @@ byId('again').onclick = () => {
 function update(time, delta) {
   const now = Date.now();
   if (ended()) return;
-  const before = playerPosition;
+  const before = { ...feet };
   movePlayer(people, time, delta);
-  // A passing neighbour can make us sidestep without dragging our destination along.
-  playerPosition = { ...feet };
-  people = watching ?? moveTown(round, people, now, Math.min(delta, 60), you.hidden ? null : playerPosition, ownBubble?.dataset.listener);
-  if (before.x !== playerPosition.x) you.style.left = playerPosition.x / 960 * 100 + '%';
-  if (before.y !== playerPosition.y) you.style.top = playerPosition.y / 600 * 100 + '%';
+  // Continue each step from the same position the player sees after a sidestep.
+  people = watching ?? moveTown(round, people, now, Math.min(delta, 60), you.hidden ? null : feet, ownBubble?.dataset.listener, before);
+  if (before.x !== feet.x) you.style.left = feet.x / 960 * 100 + '%';
+  if (before.y !== feet.y) you.style.top = feet.y / 600 * 100 + '%';
   if (round) {
     const previous = round.phase;
-    advance(round, now, Math.hypot(people.raj.x - playerPosition.x, people.raj.y - playerPosition.y));
+    advance(round, now, Math.hypot(people.raj.x - feet.x, people.raj.y - feet.y));
     if (round.phase !== previous) changePhase(now);
     if (ended()) return;
     if (now >= nextClock) {
@@ -466,13 +463,12 @@ function update(time, delta) {
       clock(round, now);
     }
   }
-  // A moving listener can keep shifting the exact target while already in earshot.
+  // Leave a little room beyond the 63 px needed to pass a listener head to toe.
   if (pending && !document.querySelector('dialog[open]')) {
     const listener = people[pending.characterId];
-    if (Math.hypot(playerPosition.x - listener.x, playerPosition.y - listener.y) <= 56) {
+    if (Math.hypot(feet.x - listener.x, feet.y - listener.y) <= 66) {
       const whisper = pending;
       pending = null;
-      feet = playerPosition;
       you.classList.toggle('left', listener.x < feet.x);
       deliver(whisper);
     }
@@ -480,7 +476,7 @@ function update(time, delta) {
   const animated = pursuit() && !reducedMotion.matches;
   if (pursuit()) tracks.clear();
   if (animated) {
-    sprintTrail(tracks, time, before, playerPosition, 0xffd033);
+    sprintTrail(tracks, time, before, feet, 0xffd033);
     sprintTrail(tracks, time, actors.get('raj'), people.raj, 0xf6372e);
   }
   for (const [id, actor] of actors) {
@@ -492,8 +488,8 @@ function update(time, delta) {
     actor.x = x;
     actor.y = y;
     if (x !== sprite.x) sprite.flipX = x < sprite.x;
-    if (!moving) sprite.flipX = ownBubble?.dataset.listener === id ? playerPosition.x < x : x === 233 || x === 780;
-    if (guard && !moving) sprite.flipX = playerPosition.x < x;
+    if (!moving) sprite.flipX = ownBubble?.dataset.listener === id ? feet.x < x : x === 233 || x === 780;
+    if (guard && !moving) sprite.flipX = feet.x < x;
     const step = moving ? [0, 9, 0, 18][Math.floor(now / (guard ? 72 : surprised ? 88 : 145) + column) % 4] : 0;
     const bounce = guard && animated ? Math.abs(Math.sin(time / 46)) * (moving ? 5 : 3) : 0;
     sprite.setPosition(x, y - bounce).setDepth(guard ? 650 : y).setFrame(column + step);
@@ -510,7 +506,7 @@ function update(time, delta) {
   const { clientWidth: width, clientHeight: height } = map;
   for (const tag of map.querySelectorAll('#marker, #name-tag, .name, .bubble')) {
     if (tag.hidden) continue;
-    const { x, y } = tag.dataset.who === 'you' ? playerPosition : people[tag.dataset.who ?? selected];
+    const { x, y } = tag.dataset.who === 'you' ? feet : people[tag.dataset.who ?? selected];
     const left = x / 960 * width;
     const edge = tag.offsetWidth / 2 + 6;
     const centre = Math.max(edge, Math.min(width - edge, left));

@@ -87,7 +87,7 @@ export function clock(r, now, speed = r?.speed ?? 1) {
   set('risk-level', safe ? 'Safe' : risk + '%');
   byId('meter').value = risk;
   byId('risk').classList.toggle('hot', risk >= 75);
-  if (r?.phase === 'warning') announce('Mr Raj spotted you! Run in ' + Math.ceil((r.chaseAt - now) / 1000), 1100, true);
+  if (r?.phase === 'warning') announce('Run now! Mr Raj starts in ' + Math.ceil((r.chaseAt - now) / 1000) + 's', 1100, true);
   else if (r?.phase === 'chase') {
     const remaining = Math.min(seconds, Math.ceil((r.chaseAt + 14000 - now) / 1000));
     announce('Run from Mr Raj!  ' + remaining + 's', 1100, true);

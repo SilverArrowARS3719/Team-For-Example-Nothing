@@ -142,13 +142,17 @@ function roundGoals(r, previous, now, player, listener) {
   return paths;
 }
 
-export function moveTown(r, previous, now, delta, player, listener) {
+export function moveTown(r, previous, now, delta, player, listener, before) {
   const goals = r ? roundGoals(r, previous, now, player, listener) : positionsAt(now);
-  const priority = r?.phase === 'warning' || r?.phase === 'chase' ? 'raj' : listener ?? r?.messenger;
+  const pursuit = r?.phase === 'warning' || r?.phase === 'chase';
+  const priority = pursuit ? 'raj' : listener ?? r?.messenger;
   const speed = r?.speed ?? 1;
   // Keep steps below 9 px so even fast walkers cannot swap sides in a slow frame.
   const steps = Math.max(1, Math.ceil(delta * speed / 60));
   const dt = delta / (1000 * steps);
+  const moving = player && before && (before.x !== player.x || before.y !== player.y);
+  const vertical = moving && Math.abs(before.y - player.y) > Math.abs(before.x - player.x);
+  const motion = { step: dt * 440, moving, vertical, pursuit };
   const people = { ...previous };
   const ids = Object.keys(goals);
   for (let step = 0; step < steps; step++) {
@@ -156,7 +160,7 @@ export function moveTown(r, previous, now, delta, player, listener) {
       const chasing = id === 'raj' && r?.phase === 'chase';
       people[id] = walkTo(people[id], goals[id], dt * (chasing ? 125 : 145 * speed));
     }
-    makeRoom(people, player, priority);
+    makeRoom(people, player, priority, motion);
   }
   return people;
 }
