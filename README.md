@@ -2,19 +2,31 @@
 
 A small pixel-art neighbourhood of AI characters. Whisper a rumour to one of them and watch it spread, twist and make the news.
 
-- `brain/`: the AI brain (this server)
-- The map and walking characters (Phaser) talk to it over HTTP
+## Play the demo
 
-## Run the brain
-
-Needs Node 22.9 or newer.
+Use Node 22.9 or newer. Start **one** brain in a terminal at the repo root.
 
 ```sh
 cd brain
-npm install
-npm run fake   # offline fake AI, no keys needed
-npm test
+npm ci
+npm run fake
 ```
+
+In a second terminal at the repo root, start the Phaser map.
+
+```sh
+cd game
+npm ci
+npm start
+```
+
+Open [Living Singapore](http://127.0.0.1:5173/) and keep that tab open. Click a walking neighbour or choose their portrait. Enter a name and whisper something like “Free kaya toast at the MRT!” Watch the speech bubbles and the **Heard** and **Believers** counts for your rumour. Restart the fake brain for a fresh town.
+
+The demo runs locally without keys or internet access after installation. The map sends the nine positions once a second and reads the brain over HTTP. Tabs in the same browser profile share a host lock. For an additional browser or profile on the same computer, use the [viewer link](http://127.0.0.1:5173/?watch) so it skips position updates.
+
+Run `npm test` in each directory. The game tests simulate the walks against the offline brain, including different first listeners and start times.
+
+## Optional real brain
 
 For the real AI: `cp .env.example .env`, fill in `OPENAI_API_KEY`, then `npm start`.
 To keep memories between restarts, run `schema.sql` in the Supabase SQL editor and fill in both Supabase values. Use a secret key, and keep it out of the Phaser code.
