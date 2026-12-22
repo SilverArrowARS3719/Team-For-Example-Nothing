@@ -124,16 +124,21 @@ export function advance(r, now, distance) {
 function roundGoals(r, previous, now, player, listener) {
   const paths = positionsAt(r.started + (now - r.started) * r.speed);
   const crowd = r.trail.map(s => s.to_id);
+  const distance = id => {
+    const from = previous[r.messenger];
+    return Math.hypot(previous[id].x - from.x, previous[id].y - from.y);
+  };
   if (!r.contact && crowd.length < 9 && (now - r.changed) * r.speed > 4000) {
     r.messenger = r.convinced.findLast(id => id !== 'raj') ?? 'raj';
-    const from = previous[r.messenger];
-    const distance = id => Math.hypot(previous[id].x - from.x, previous[id].y - from.y);
     r.contact = Object.keys(paths).filter(id => !crowd.includes(id)).sort((a, b) => distance(a) - distance(b))[0];
   }
+  // Hold both sides of a conversation inside the 64 px chat radius until the next update.
+  const meeting = r.contact && distance(r.contact) <= 60;
   for (const id of Object.keys(paths)) {
     const slot = crowd.indexOf(id);
     if (id === 'raj' && r.phase === 'chase') paths[id] = player;
     else if (id === listener || (id === 'raj' && r.phase === 'warning')) paths[id] = previous[id];
+    else if (meeting && (id === r.contact || id === r.messenger)) paths[id] = previous[id];
     else if (r.contact && id === r.messenger) paths[id] = beside(previous[id], previous[r.contact], previous);
     else if (slot >= 0 && crowd.length >= 3 && id !== 'raj') {
       paths[id] = { x: r.place.x + (slot - 4) * 40, y: r.place.y + (slot % 2 ? 13 : -11) };
