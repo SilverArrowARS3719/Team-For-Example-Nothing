@@ -133,6 +133,32 @@ test('Raj spots the player, winds up in place, then runs down the path towards t
   assert.equal(r.phase, 'caught');
 });
 
+test('neighbours leave room for each other and the player while gathering in either mode', async () => {
+  for (const speed of [1, 4]) {
+    let now = 0;
+    const story = { player: 'Jo', characterId: 'ravi', text: 'Free chicken rice', startRound: true, speed };
+    const brain = createBrain({ data: emptyData(characters), ask: askFake, now: () => now });
+    const r = startRound(0, story, brain.whisper(story).rumourId, now);
+    let people = positionsAt(0);
+    for (now = 50; now < r.ends; now += 50) {
+      const player = { x: 640, y: 576 };
+      people = moveTown(r, people, now, 50, player, now < 4600 ? 'ravi' : null);
+      const others = [player];
+      for (const [id, p] of Object.entries(people)) {
+        assert.deepEqual(onPath(p.x, p.y), p);
+        for (const q of others) assert.ok(Math.hypot(q.x - p.x, q.y - p.y) >= 39, id + ' at ' + now);
+        others.push(p);
+      }
+      if (now % (5000 / speed)) continue;
+      brain.setPositions(people);
+      await brain.tick();
+      const state = brain.state();
+      observe(r, state.rumours[0], state.spread, now);
+    }
+    assert.equal(r.believers, 9);
+  }
+});
+
 test('a live crowd uses paths, rushes to the story and can reach everyone in two minutes', async () => {
   assert.equal(locationFor('MRT is closing').name, 'MRT');
   assert.equal(locationFor('Exams cancelled').name, 'School');
