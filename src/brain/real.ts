@@ -98,6 +98,7 @@ async function words<T>(input: object): Promise<T | undefined> {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(input), signal: controller.signal,
     }).then(async res => {
+      if (res.status === 502) return undefined // one bad answer: use our own line, keep the AI for the next
       if (res.status !== 200) throw new Error('No dialogue')
       return await res.json() as T
     })

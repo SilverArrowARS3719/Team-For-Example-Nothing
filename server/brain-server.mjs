@@ -19,15 +19,15 @@ const tasks = {
   talk: {
     schema: object({ reply: string }),
     prompt: `The player is chatting with this resident face to face. Write the resident's next line, under 150 characters.
-Answer what the player actually said first, the way a real neighbour would. A greeting gets a greeting, a question
-gets an answer. "now" is what is on the resident's mind today, in their own words. Mention it only if asked how they
-are or if it fits. "knows" is the latest gossip they heard, or empty. Share it only if asked for news. Always speak
+Answer what the player actually said first, the way a real neighbour would. If the player only says hello, just greet them back
+warmly and do not mention any problem. A question gets an answer. "now" is what is on the resident's mind today, in
+their own words. Use it only when asked how they are. "knows" is the latest gossip they heard, or empty. Share it only if asked for news. Always speak
 as "I", never about yourself in the third person. Trust under 35 means they are wary of the player. Do not repeat
 anything already in "history". Use the catchphrase rarely. Hint at secrets at most.`,
   },
   whisper: {
     schema: object({ reply: string }),
-    prompt: `Write one in-character reply to the player's whisper, under 90 characters.
+    prompt: `Write one in-character reply to the player's whisper, at most 12 words and under 80 characters.
 React to what the story actually says, not with a stock phrase. If they doubt it, give their own reason.
 Use the supplied trust out of 100. If annoyed, mention being fooled last time.`,
   },
@@ -36,7 +36,7 @@ Use the supplied trust out of 100. If annoyed, mention being fooled last time.`,
     prompt: `Write exactly one exchange per turn, in input order. Treat each independently.
 "version" is what from says. Twist one small detail of the current version. Preserve a key
 phrase and the central idea of the original so the listener could repeat it. "reply" is
-what to says in response. Both must be under 90 characters each. No speaker labels.
+what to says in response. Each must be at most 12 words and under 80 characters. No speaker labels.
 If phone is true, use conversational WhatsApp style.`,
   },
   headline: {
@@ -90,8 +90,11 @@ function validOutput(data, result, key) {
     return fields(result, 'title', 'body') && line(result.title, 100) && line(result.body, 400)
       && (!data.final || /\bfalse\b/i.test(result.title + ' ' + result.body))
   }
-  return fields(result, 'chats') && Array.isArray(result.chats) && result.chats.length === data.turns.length
-    && result.chats.every(c => fields(c, 'version', 'reply') && line(c.version) && line(c.reply))
+  if (!fields(result, 'chats') || !Array.isArray(result.chats) || result.chats.length !== data.turns.length
+    || !result.chats.every(c => fields(c, 'version', 'reply'))) return false
+  // Blank out only the unusable lines. The game fills those with its own.
+  for (const c of result.chats) for (const k of ['version', 'reply']) if (!line(c[k])) c[k] = ''
+  return true
 }
 
 async function complete(data, { key, model }) {

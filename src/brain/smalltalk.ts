@@ -19,9 +19,12 @@ const proper = /^(I\b|I'|Mr|Mrs|Mdm|Jurong|Boon|Lakeside|Chinese|MRT|PSLE|GST|Si
 const lower = (s: string) => (proper.test(s) ? s : s.charAt(0).toLowerCase() + s.slice(1))
 /** One retelling: the same story, one new detail, said the way people say it. Always under 90 characters. */
 export function twist(original: string, seed: string, n: number) {
-  const base = original.replace(/[.!?]+$/, ''), core = base.length > 50 ? base.slice(0, 50).replace(/\s+\S*$/, '') : base, { twists } = topic(original)
-  const open = pick(['Eh, you heard?', 'My friend said', 'I tell you ah,', 'Confirm one,'], seed + n)
-  return `${open} ${open.endsWith('?') ? core : lower(core)}, ${twists[(n + seed.length) % twists.length]}!`.slice(0, 89)
+  const base = original.replace(/[.!?]+$/, ''), { twists } = topic(original), detail = twists[(n + seed.length) % twists.length]
+  let open = pick(['Eh, you heard?', 'My friend said', 'I tell you ah,', 'Confirm one,'], seed + n)
+  if (open.length + base.length + detail.length > 85) open = 'Eh,'
+  // Too long still: drop whole words from the end of the story, never half of one.
+  const room = 85 - open.length - detail.length, core = base.length > room ? base.slice(0, room + 1).replace(/\s+\S*$/, '').replace(/\s+(at|in|on|the|a|an|to|of|for|and|is|are|with|from)$/i, '') : base
+  return `${open} ${open.endsWith('?') ? core : lower(core)}, ${detail}!`
 }
 export const surprise = (original: string, seed: string) => pick(topic(original).replies, seed + original)
 

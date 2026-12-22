@@ -97,7 +97,7 @@ test('greetings get an answer, and only real stories become rumours', async () =
     const v = VOICE.get(p.id); assert.ok(v?.now && v.secret, p.id)
     const m = { you: 'Sam', trust: 60, now: v.now, place: 'the lake', town: 'Lakeside', night: false }
     assert.match(smalltalk(p, 'how are you?', m), new RegExp(`^${v.now.slice(0, 12).replace(/[^a-z ]/gi, '.')}`)); assert.doesNotMatch(smalltalk(p, 'hi', m), /properly|don’t know/)
-    for (let i = 0; i < 6; i++) assert.ok(twist('There is a crocodile in Jurong Lake', p.id, i).length < 90)
+    for (let i = 0; i < 6; i++) for (const s of ['There is a crocodile in Jurong Lake', 'Free chicken rice at Boon Lay hawker centre today', 'word '.repeat(39).trim()]) { const t = twist(s, p.id, i); assert.ok(t.length < 90 && t.endsWith('!'), t) }
   }
 })
 
