@@ -1,4 +1,4 @@
-import { beside, positionsAt, walkTo } from './town.js';
+import { beside, makeRoom, positionsAt, SPACE, walkTo } from './town.js';
 
 export const missions = [
   { title: 'Hawker havoc', goal: 'Get 6 believers', seed: 'Free chicken rice at the hawker centre!', prize: 25 },
@@ -112,7 +112,7 @@ export function advance(r, now, distance) {
     r.phase = 'chase';
   } else if (r.phase === 'chase') {
     if (now >= r.chaseAt + 14000) r.phase = 'safe';
-    else if (distance < 34 && now >= r.chaseAt + 750) {
+    else if (distance <= SPACE + 1 && now >= r.chaseAt + 750) {
       r.phase = r.alibi ? 'safe' : 'caught';
       r.usedAlibi = r.alibi;
       r.alibi = false;
@@ -121,30 +121,44 @@ export function advance(r, now, distance) {
 }
 
 // The latest witness goes looking for someone to tell. The rest converge on the story.
-export function moveTown(r, previous, now, delta, player, listener) {
+function roundGoals(r, previous, now, player, listener) {
   const paths = positionsAt(r.started + (now - r.started) * r.speed);
   const crowd = r.trail.map(s => s.to_id);
-  const dt = delta / 1000;
   if (!r.contact && crowd.length < 9 && (now - r.changed) * r.speed > 4000) {
     r.messenger = r.convinced.findLast(id => id !== 'raj') ?? 'raj';
     const from = previous[r.messenger];
     const distance = id => Math.hypot(previous[id].x - from.x, previous[id].y - from.y);
     r.contact = Object.keys(paths).filter(id => !crowd.includes(id)).sort((a, b) => distance(a) - distance(b))[0];
   }
-  for (const [id, home] of Object.entries(paths)) {
-    let goal = home;
+  for (const id of Object.keys(paths)) {
     const slot = crowd.indexOf(id);
-    const chasing = id === 'raj' && r.phase === 'chase';
-    if (chasing) goal = player;
-    else if (id === listener || (id === 'raj' && r.phase === 'warning')) goal = previous[id];
-    else if (r.contact && id === r.messenger) goal = beside(previous[id], previous[r.contact], previous);
+    if (id === 'raj' && r.phase === 'chase') paths[id] = player;
+    else if (id === listener || (id === 'raj' && r.phase === 'warning')) paths[id] = previous[id];
+    else if (r.contact && id === r.messenger) paths[id] = beside(previous[id], previous[r.contact], previous);
     else if (slot >= 0 && crowd.length >= 3 && id !== 'raj') {
-      goal = { x: r.place.x + (slot - 4) * 40, y: r.place.y + (slot % 2 ? 13 : -11) };
+      paths[id] = { x: r.place.x + (slot - 4) * 40, y: r.place.y + (slot % 2 ? 13 : -11) };
     }
-    // Keep the chase playable at normal speed even when the rest of town is sped up.
-    paths[id] = walkTo(previous[id], goal, dt * (chasing ? 125 : 145 * r.speed));
   }
   return paths;
+}
+
+export function moveTown(r, previous, now, delta, player, listener) {
+  const goals = r ? roundGoals(r, previous, now, player, listener) : positionsAt(now);
+  const priority = r?.phase === 'warning' || r?.phase === 'chase' ? 'raj' : listener ?? r?.messenger;
+  const speed = r?.speed ?? 1;
+  // Keep steps below 9 px so even fast walkers cannot swap sides in a slow frame.
+  const steps = Math.max(1, Math.ceil(delta * speed / 60));
+  const dt = delta / (1000 * steps);
+  const people = { ...previous };
+  const ids = Object.keys(goals);
+  for (let step = 0; step < steps; step++) {
+    for (const id of ids) {
+      const chasing = id === 'raj' && r?.phase === 'chase';
+      people[id] = walkTo(people[id], goals[id], dt * (chasing ? 125 : 145 * speed));
+    }
+    makeRoom(people, player, priority);
+  }
+  return people;
 }
 
 export function result(r) {
