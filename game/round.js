@@ -37,9 +37,9 @@ export function locationFor(text) {
   return { name: 'Hawker centre', x: 235, y: 270 };
 }
 
-export function startRound(mission, { player, text, characterId }, id, now) {
+export function startRound(mission, { player, text, characterId, speed = 1 }, id, now) {
   return {
-    mission, id, player, text, place: locationFor(text), started: now, ends: now + 120000,
+    mission, id, player, text, place: locationFor(text), started: now, ends: now + 120000 / speed, speed,
     trail: [{ from_id: null, to_id: characterId, text }], believers: 1, convinced: [characterId],
     phase: 'quiet', risk: 0, denied: new Set(), alibi: false, forwarded: null,
     changed: now, messenger: null, contact: null,
@@ -60,7 +60,7 @@ export function observe(r, story, trail, now) {
 export function suspicion(r, now) {
   const extra = r.trail.filter(s => !s.from_id).length - 1;
   const seen = r.trail.some(s => s.to_id === 'raj') ? 6 : 0;
-  const score = 5 + (now - r.started) / 1500 + 4 * r.trail.length + extra * 18 + r.risk + seen;
+  const score = 5 + (now - r.started) * r.speed / 1500 + 4 * r.trail.length + extra * 18 + r.risk + seen;
   return Math.max(0, Math.min(100, Math.floor(score)));
 }
 
@@ -122,10 +122,10 @@ export function advance(r, now, distance) {
 
 // The latest witness goes looking for someone to tell. The rest converge on the story.
 export function moveTown(r, previous, now, delta, player, listener) {
-  const paths = positionsAt(now);
+  const paths = positionsAt(r.started + (now - r.started) * r.speed);
   const crowd = r.trail.map(s => s.to_id);
   const dt = delta / 1000;
-  if (!r.contact && crowd.length < 9 && now - r.changed > 4000) {
+  if (!r.contact && crowd.length < 9 && (now - r.changed) * r.speed > 4000) {
     r.messenger = r.convinced.findLast(id => id !== 'raj') ?? 'raj';
     const from = previous[r.messenger];
     const distance = id => Math.hypot(previous[id].x - from.x, previous[id].y - from.y);
@@ -141,7 +141,8 @@ export function moveTown(r, previous, now, delta, player, listener) {
     else if (slot >= 0 && crowd.length >= 3 && id !== 'raj') {
       goal = { x: r.place.x + (slot - 4) * 40, y: r.place.y + (slot % 2 ? 13 : -11) };
     }
-    paths[id] = walkTo(previous[id], goal, dt * (chasing ? 125 : 145));
+    // Keep the chase playable at normal speed even when the rest of town is sped up.
+    paths[id] = walkTo(previous[id], goal, dt * (chasing ? 125 : 145 * r.speed));
   }
   return paths;
 }

@@ -74,7 +74,7 @@ export function createBrain({ data, ask, save = () => {}, now = Date.now }) {
     return [...mine.slice(0, 3), ...mine.slice(3).sort((a, b) => b.believe - a.believe).slice(0, 2)];
   }
 
-  function whisper({ player, characterId, text, startRound, roundId }) {
+  function whisper({ player, characterId, text, startRound, roundId, speed = 1 }) {
     if (round && !roundId && !startRound) {
       if (!finished()) return null;
       round = null;
@@ -85,7 +85,7 @@ export function createBrain({ data, ask, save = () => {}, now = Date.now }) {
     if (roundId && !same(previous)) return null;
     const rumour = !startRound && previous ? previous : add('rumours', { player, text, headline: null });
     if (startRound) {
-      round = { id: rumour.id, endsAt: now() + 120_000, forward: null };
+      round = { id: rumour.id, endsAt: now() + 120_000 / speed, speed, forward: null };
       positionsAt = -Infinity; // Wait for the new host positions before pairing.
       conversations.length = 0;
       lastChat.clear();
@@ -121,7 +121,7 @@ export function createBrain({ data, ask, save = () => {}, now = Date.now }) {
     const pairs = [];
     ids.forEach((a, i) => ids.slice(i + 1).forEach((b) => {
       const close = Math.hypot(positions[a].x - positions[b].x, positions[a].y - positions[b].y) <= NEAR;
-      const rested = now() - (lastChat.get(pairKey(a, b)) ?? -Infinity) >= PAIR_COOLDOWN;
+      const rested = now() - (lastChat.get(pairKey(a, b)) ?? -Infinity) >= PAIR_COOLDOWN / (round?.speed ?? 1);
       if (close && rested) pairs.push({ a, b, news: knownRumours(a).symmetricDifference(knownRumours(b)).size });
     }));
     pairs.sort((p, q) => q.news - p.news); // pairs with news to share go first

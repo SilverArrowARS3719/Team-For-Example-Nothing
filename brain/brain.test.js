@@ -182,6 +182,19 @@ test('offline retellings change with the teller without losing the original stor
   assert.equal(t.brain.state().spread.length, 3);
 });
 
+test('a fast round shortens the pair cooldown and expires after 30 real seconds', async () => {
+  const t = setup();
+  t.brain.whisper({ player: 'Jo', characterId: 'mei', text: 'Free kopi', startRound: true, speed: 4 });
+  for (const [ms, calls] of [[0, 1], [7400, 1], [7500, 2], [30000, 2]]) {
+    t.clock = ms;
+    t.brain.setPositions(at('mei', 'lim'));
+    await t.brain.tick();
+    assert.equal(t.calls.length, calls);
+  }
+  assert.equal(t.brain.state().round.endsAt, 30000);
+  assert.ok(t.brain.state().round.finished);
+});
+
 test('a late reply cannot cross a replay or the two-minute deadline', async () => {
   let release;
   const t = setup((...args) => new Promise(resolve => { release = () => resolve(askFake(...args)); }));

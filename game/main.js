@@ -1,4 +1,4 @@
-import { request, shared } from './connection.js';
+import * as connection from './connection.js';
 import { showCatch, sprintTrail } from './effects.js';
 import { beside, newConversations, onPath, positionsAt, walkTo } from './town.js';
 import { setupCharacter } from './creator.js';
@@ -21,9 +21,14 @@ const actors = new Map();
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let tracks;
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
-const entered = shared && new URLSearchParams(location.search).has('watch') ? null : setupCharacter();
+const query = new URLSearchParams(location.search);
+const speed = query.get('demo') === '1' ? 4 : 1;
+// The short demo always runs in this tab, so it never speeds up paid requests.
+const { request, shared } = speed > 1 && connection.shared ? await import('./demo.js') : connection;
+const entered = shared && query.has('watch') ? null : setupCharacter();
 
-let selected = 'mei';
+const firstListener = speed > 1 ? 'ravi' : 'mei';
+let selected = firstListener;
 let mission = 0;
 let round = null;
 let people = positionsAt(Date.now());
@@ -53,6 +58,12 @@ if (!entered) {
 
 byId('help').onclick = () => byId('instructions').showModal();
 rumour.oninput = () => { byId('count').textContent = rumour.value.length + '/200'; };
+clock(null, Date.now(), speed);
+if (speed > 1) {
+  byId('mission-duration').textContent = '30 seconds';
+  rumour.value = missions[mission].seed;
+  rumour.oninput();
+}
 
 const pursuit = () => ['warning', 'chase'].includes(round?.phase);
 const ended = () => ['time', 'caught'].includes(round?.phase);
@@ -120,6 +131,7 @@ function approach(action) {
   keys.clear();
   destination = null;
   pending = { player, characterId: selected, text, action };
+  if (!round && speed > 1) pending.speed = speed;
   updateSend();
   if (matchMedia('(max-width: 900px)').matches) map.scrollIntoView({ block: 'center' });
 }
@@ -246,7 +258,9 @@ function renderState({ characters, rumours, conversations, spread, round: live, 
     const incoming = fresh(conversations);
     if (!conversations.length || incoming[0]?.id === 1) speeches.replaceChildren();
     // Neighbours cluster at a single landmark. Only show the lead exchange.
-    if (!first && (round || !entered) && incoming.length) speak(incoming[0]);
+    if (!first && (round || !entered) && incoming.length && (speed === 1 || !speeches.childElementCount)) {
+      speak(incoming[0]);
+    }
   }
   byId('heard').textContent = (round?.trail.length ?? story?.heard ?? 0) + '/9';
   byId('believers').textContent = (round?.believers ?? story?.believers ?? 0) + '/9';
@@ -275,7 +289,7 @@ async function poll() {
       updateSend();
     }
   }
-  setTimeout(poll, 1000);
+  setTimeout(poll, 1000 / speed);
 }
 
 function create() {
@@ -433,9 +447,9 @@ byId('again').onclick = () => {
   hint.textContent = 'Choose your next mission or type a rumour.';
   for (const actor of actors.values()) resetPortrait(actor);
   groupChat(null);
-  clock(null, Date.now());
+  clock(null, Date.now(), speed);
   missionTitle(mission);
-  choose('mei');
+  choose(firstListener);
   byId('mission').click();
 };
 
