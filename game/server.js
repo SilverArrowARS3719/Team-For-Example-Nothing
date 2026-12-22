@@ -7,7 +7,7 @@ const files = new Map([
   ['/phaser.js', 'node_modules/phaser/dist/phaser.min.js'],
   ['/jersey.woff2', 'node_modules/@fontsource/jersey-10/files/jersey-10-latin-400-normal.woff2'],
 ]);
-for (const file of ['style.css', 'main.js', 'town.js', 'avatar.js', 'creator.js', 'neighbourhood.png', 'neighbours.png']) {
+for (const file of ['style.css', 'main.js', 'town.js', 'panels.js', 'round.js', 'avatar.js', 'creator.js', 'neighbourhood.png', 'neighbours.png']) {
   files.set('/' + file, file);
 }
 const types = { '.js': 'text/javascript', '.html': 'text/html', '.css': 'text/css', '.png': 'image/png', '.woff2': 'font/woff2' };

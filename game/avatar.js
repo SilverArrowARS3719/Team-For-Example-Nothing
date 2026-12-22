@@ -342,7 +342,10 @@ function mix(a, b, amount) {
   return 'rgb(' + channels.join(',') + ')';
 }
 
-export function drawAvatar(canvas, look, step = 0) {
+export function drawAvatar(canvas, look, step = 0, costume = null) {
+  if (costume === 'cat') look = { ...look, accessory: 0, outfit: 2, topColour: 5 };
+  if (costume === 'racer') look = { ...look, accessory: 2, outfit: 3, topColour: 1 };
+  if (costume === 'crown') look = { ...look, accessory: 0, outfit: 0, topColour: 4 };
   const ctx = canvas.getContext('2d');
   const size = canvas.width / 40;
   const s = colours.skin[look.skin], h = colours.hairColour[look.hairColour], b = colours.topColour[look.topColour];
@@ -500,5 +503,33 @@ export function drawAvatar(canvas, look, step = 0) {
 .#wwwwww#
 .#ww##ww#
 ..##..##`);
+  }
+  if (costume === 'cat') {
+    for (const x of [6, 25]) layer(x, 2, `
+....##
+...#nn#
+..#nBBn#
+.#nBbbBn#
+.#nBbbbBn#
+#nBbbbbbBn#
+#nnnnnnnnn#`);
+    layer(19, 40, '.##..##\n#wwwwww#\n#w#ww#w#\n.#wbbw#\n..####');
+  } else if (costume === 'racer') {
+    layer(11, 10, '##gg##gg##gg##gg##gg##gg\n##gg##gg##gg##gg##gg##gg\ngg##gg##gg##gg##gg##gg##\ngg##gg##gg##gg##gg##gg##');
+    layer(19, 35, '...##yy\n..##yy\n.##yy\n#yyyyy#\n..#yy#\n.#yy#\n#y#');
+  } else if (costume === 'crown') {
+    layer(11, 1, `
+.........##.........
+##......#yy#......##
+#y#....#ywwy#....#y#
+#wy#..#ywyywy#..#wy#
+#wyy##yyyyyyyy##yyw#
+.#yyyyyyy##yyyyyyy#
+.#yyy##y#bb#y##yyy#
+.#yy#BB#y##y#BB#yy#
+..#yy##yyyyyy##yy#
+..#wwwwwwwwwwwwww#
+..################`);
+    layer(19, 39, '..y..y..y\n..yyyyyyy\n..ywywywy\n..yyyyyyy');
   }
 }
