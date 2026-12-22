@@ -66,11 +66,12 @@ export function announce(message, duration = 2800, danger = false) {
   alertUntil = Date.now() + duration;
 }
 
-export function clock(r, now) {
+export function clock(r, now, speed = r?.speed ?? 1) {
   const met = r && result(r).met;
   byId('mission').classList.toggle('met', !!met);
   if (r) set('mission-goal', met ? 'Goal met! Stay free until 0:00' : missions[r.mission].goal);
-  const seconds = r ? Math.max(0, Math.ceil((r.ends - now) / 1000)) : 120;
+  const duration = 120 / speed;
+  const seconds = r ? Math.max(0, Math.ceil((r.ends - now) / 1000)) : duration;
   const display = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
   const timer = byId('timer');
   const urgent = seconds <= 15;
@@ -79,7 +80,7 @@ export function clock(r, now) {
   }
   set('timer', display);
   byId('countdown').classList.toggle('urgent', urgent);
-  byId('time-left').style.transform = 'scaleX(' + seconds / 120 + ')';
+  byId('time-left').style.transform = 'scaleX(' + seconds / duration + ')';
   if (r) sound(r, now);
   const safe = r?.phase === 'safe' || r?.phase === 'time';
   const risk = r && !safe ? suspicion(r, now) : 0;

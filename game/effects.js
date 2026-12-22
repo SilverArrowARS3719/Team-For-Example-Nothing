@@ -15,7 +15,7 @@ export function countdown() {
     if (changed && phase === 'chase') return 'run';
     if (phase === 'chase' && now - round.chaseAt < 400) return null;
     if (changed && phase === 'safe') return 'safe';
-    if (seconds === 120) return 'start';
+    if (seconds === (round.ends - round.started) / 1000) return 'start';
     if ([60, 30, 15].includes(seconds)) return 'mark';
     return seconds <= 5 ? 'double' : seconds <= 10 ? 'tick' : null;
   };

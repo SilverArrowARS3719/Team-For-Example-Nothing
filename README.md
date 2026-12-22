@@ -2,9 +2,11 @@
 
 “Eh, free chicken rice at the hawker centre!” Whisper that to one neighbour in Boon Lay and see what the story sounds like by the time it reaches the MRT.
 
-**[Play Kaypoh Town in 2D](https://kaypoh-town.vercel.app/)** · No login or API key needed.
+**[Play Kaypoh Town in 2D](https://kaypoh-town.vercel.app/)** · **[30-second demo](https://kaypoh-town.vercel.app/?demo=1)** · No login or API key needed.
 
 We built two versions of Kaypoh Town, a 2D pixel-art game and a separate 3D game. This link opens the 2D edition. Choose the flag and try **One little whisper**. You have two minutes to convince all nine neighbours with a single whisper and stay ahead of Mr Raj. Each player’s town runs independently in their browser with Demo AI.
+
+For a short presentation, open the **30-second demo**, enter town and press **Whisper to Ravi**. The chicken-rice story is ready to edit. The clock starts when you reach him. Watch for his group message, then select a neighbour with a red **!** and press **Ask source** for an alibi. You can also stay put to see what happens when Mr Raj catches you.
 
 ## Run locally
 
@@ -25,6 +27,8 @@ npm start
 ```
 
 Open [Kaypoh Town](http://127.0.0.1:5173/) and keep that tab open. Choose a name, hair, outfit, accessory and colours, or use **Shuffle** to try a new look. Select **Enter town**. Walk with **WASD** or the **arrow keys**, or click or tap a path to walk there. Click your character or **Edit** to make changes. The game remembers your name and appearance in this browser when local storage is available.
+
+The [local 30-second demo](http://127.0.0.1:5173/?demo=1) only needs the game server. Both short demo links run Demo AI in the tab. Neighbours move and share stories four times as fast. Player controls, speech bubbles and the three-second chase warning stay at normal speed. Replaying keeps the short timer. Open the regular link for two-minute rounds.
 
 ### Play a round
 
@@ -75,7 +79,7 @@ Send every character's position in pixels each time. Characters within 64 pixels
 The fields in `GET /state` describe the current round when one is selected.
 
 - `engine` is `Demo AI` or `OpenAI`.
-- `round` is null for untimed play. Otherwise it contains `id`, `endsAt` (Unix milliseconds), `finished`, `positions` and `forward`. A forward contains `text` and the new listener’s ID in `to`, which is null if everyone heard it already.
+- `round` is null for untimed play. Otherwise it contains `id`, `endsAt` (Unix milliseconds), `speed` (always 1 over HTTP), `finished`, `positions` and `forward`. A forward contains `text` and the new listener’s ID in `to`, which is null if everyone heard it already.
 - `characters` contains each neighbour’s `id`, `name` and `mood`.
 - `rumours` includes `id`, `player`, `text`, `heard`, `believers`, `convinced` (believer IDs) and `headline` (null until six believe it).
 - `spread` records the first time each neighbour heard a story, including `rumour_id`, `from_id` (null for the player), `to_id`, `text`, `x`, `y` and `created_at`. Coordinates can be null.

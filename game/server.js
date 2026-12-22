@@ -12,13 +12,14 @@ for (const file of ['style.css', 'main.js', 'town.js', 'panels.js', 'round.js', 
   files.set('/' + file, file);
 }
 const types = { '.js': 'text/javascript', '.html': 'text/html', '.css': 'text/css', '.png': 'image/png', '.woff2': 'font/woff2' };
+for (const name of ['brain.js', 'characters.js', 'fake.js']) files.set('/' + name, '../brain/' + name);
+if (process.argv[2] !== '--build') files.set('/demo.js', '../brain/demo.js');
 
 // Publish only the files needed by the browser, including the two dependency licences.
 if (process.argv[2] === '--build') {
   const target = process.argv[3] ?? 'dist';
   await mkdir(target, { recursive: true });
   files.set('/connection.js', '../brain/demo.js');
-  for (const name of ['brain.js', 'characters.js', 'fake.js']) files.set('/' + name, '../brain/' + name);
   files.set('/phaser-license.txt', 'node_modules/phaser/LICENSE.md');
   files.set('/jersey-license.txt', 'node_modules/@fontsource/jersey-10/LICENSE');
   for (const [url, file] of files) {
