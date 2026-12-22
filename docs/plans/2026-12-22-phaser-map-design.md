@@ -1,4 +1,4 @@
-# Living Singapore map
+# Kaypoh Town map
 
 A player can choose any of nine neighbours, whisper a rumour and see it travel through the town in two minutes.
 

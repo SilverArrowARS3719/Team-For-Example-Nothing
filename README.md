@@ -1,8 +1,10 @@
-# Living Singapore
+# Kaypoh Town
 
-Whisper a rumour in a pixel-art Singapore neighbourhood. Get nine neighbours talking, see how the story changes and stay ahead of Mr Raj for two minutes.
+“Eh, free chicken rice at the hawker centre!” Whisper that to one neighbour in Boon Lay and see what the story sounds like by the time it reaches the MRT.
 
-**[Play Living Singapore in your browser](https://living-singapore.vercel.app/)**. The public demo runs the neighbourhood and Demo AI in each player's tab. No login or API key is needed. Choose the flag and try **One little whisper** to win over all nine neighbours.
+**[Play Kaypoh Town in 2D](https://kaypoh-town.vercel.app/)** · No login or API key needed.
+
+We built two versions of Kaypoh Town, a 2D pixel-art game and a separate 3D game. This link opens the 2D edition. Choose the flag and try **One little whisper**. You have two minutes to convince all nine neighbours with a single whisper and stay ahead of Mr Raj. Each player’s town runs independently in their browser with Demo AI.
 
 ## Run locally
 
@@ -22,7 +24,7 @@ npm ci
 npm start
 ```
 
-Open [Living Singapore](http://127.0.0.1:5173/) and keep that tab open. Choose a name, hair, outfit, accessory and colours, or use **Shuffle** to try a new look. Select **Enter town**. Walk with **WASD** or the **arrow keys**, or click or tap a path to walk there. Click your character or **Edit** to make changes. The game remembers your name and appearance in this browser when local storage is available.
+Open [Kaypoh Town](http://127.0.0.1:5173/) and keep that tab open. Choose a name, hair, outfit, accessory and colours, or use **Shuffle** to try a new look. Select **Enter town**. Walk with **WASD** or the **arrow keys**, or click or tap a path to walk there. Click your character or **Edit** to make changes. The game remembers your name and appearance in this browser when local storage is available.
 
 ### Play a round
 
