@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { askFake } from '../brain/ai.js';
 import { createBrain, emptyData } from '../brain/brain.js';
 import { characters } from '../brain/characters.js';
-import { positionsAt, onPath } from './town.js';
+import { positionsAt, onPath, walkTo } from './town.js';
 import { character, drawAvatar } from './avatar.js';
 import { countdown } from './effects.js';
 import { startRound, observe, talk, suspicion, advance, moveTown, result, locationFor, inventory, purchase } from './round.js';
@@ -131,6 +131,62 @@ test('Raj spots the player, winds up in place, then runs down the path towards t
   assert.equal(r.phase, 'chase');
   advance(r, 3900, 15);
   assert.equal(r.phase, 'caught');
+});
+
+test('running through a crowd stays smooth in both directions on either street', () => {
+  for (const speed of [1, 4]) for (const text of ['Free chicken rice', 'No school']) {
+    for (const direction of [1, -1]) {
+      const r = startRound(0, { characterId: 'ravi', text, speed }, 1, 0);
+      let people = positionsAt(0);
+      r.trail = Object.keys(people).map(to_id => ({ to_id }));
+      let player = { x: direction > 0 ? 48 : 912, y: r.place.y };
+      for (let ms = 16; ms < 5600; ms += 16) people = moveTown(r, people, ms, 16, player);
+      for (let ms = 5600; ms < 10000; ms += 16) {
+        const before = player;
+        player = onPath(player.x + direction * 4, player.y);
+        people = moveTown(r, people, ms, 16, player, null, before);
+        assert.ok(Math.hypot(player.x - before.x, player.y - before.y) < 11, 'player jumped');
+        for (const other of Object.values(people)) {
+          assert.ok(Math.abs(player.x - other.x) >= 28 || Math.abs(player.y - other.y) >= 52, 'sprites overlap');
+        }
+      }
+      assert.equal(player.x, direction > 0 ? 912 : 48);
+    }
+  }
+});
+
+test('tapping the MRT clears the crowded junction from the north path', () => {
+  const r = startRound(0, { characterId: 'ravi', text: 'Free chicken rice', speed: 4 }, 1, 0);
+  r.trail = ['ravi', 'jiahui', 'raj', 'wei', 'lim', 'mei', 'ahmad', 'siti', 'tan'].map(to_id => ({ to_id }));
+  r.phase = 'warning';
+  let people = {
+    ...positionsAt(0), siti: { x: 486, y: 258 }, tan: { x: 516, y: 285 },
+    ahmad: { x: 488, y: 217 }, wei: { x: 477, y: 299 },
+  };
+  let player = { x: 445, y: 226 };
+  const goal = { x: 905, y: 270 };
+  for (let ms = 0; ms < 3000; ms += 20) {
+    const before = player;
+    player = walkTo(player, goal, 5);
+    people = moveTown(r, people, ms, 20, player, null, before);
+  }
+  assert.deepEqual(player, goal);
+});
+
+test('in the demo a head start to the MRT escapes Raj, but standing still gets caught', () => {
+  for (const run of [false, true]) {
+    const r = startRound(0, { characterId: 'ravi', text: 'Free chicken rice', speed: 4 }, 1, 0);
+    let people = positionsAt(17000);
+    let player = { x: 246, y: 270 };
+    r.trail = Object.keys(people).map(to_id => ({ to_id, from_id: to_id === 'ravi' ? null : 'ravi' }));
+    for (let ms = 17000; ms <= r.ends && r.phase !== 'caught'; ms += 20) {
+      const before = { ...player };
+      if (run && r.phase !== 'quiet') player = onPath(player.x + 5, player.y);
+      people = moveTown(r, people, ms, 20, player, null, before);
+      advance(r, ms, Math.hypot(people.raj.x - player.x, people.raj.y - player.y));
+    }
+    assert.equal(r.phase, run ? 'time' : 'caught');
+  }
 });
 
 test('neighbours leave room for each other and the player while gathering in either mode', async () => {

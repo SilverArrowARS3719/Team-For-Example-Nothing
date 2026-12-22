@@ -64,8 +64,8 @@ test('walking alternates two strides and returns to the same standing pose', () 
 
 test('walking stays on the paths and routes around buildings to a tap', () => {
   assert.deepEqual(onPath(0, 270), { x: 48, y: 270 });
-  assert.deepEqual(onPath(999, 600), { x: 912, y: 586 });
-  assert.deepEqual(onPath(200, 150), { x: 200, y: 244 });
+  assert.deepEqual(onPath(999, 600), { x: 912, y: 594 });
+  assert.deepEqual(onPath(200, 150), { x: 200, y: 234 });
   assert.deepEqual(onPath(510, 0), { x: 510, y: 144 });
   let feet = { x: 480, y: 156 };
   for (const goal of [{ x: 180, y: 266 }, { x: 780, y: 566 }, { x: 460, y: 400 }, { x: 480, y: 156 }]) {
@@ -79,7 +79,7 @@ test('walking stays on the paths and routes around buildings to a tap', () => {
   }
 });
 
-test('a player can reach the side of each moving listener from either end of town', () => {
+test('a messenger can reach the side of each moving listener from either end of town', () => {
   for (const start of [0, 10000, 17500, 24750, 38800, 56200]) {
     for (const { id } of characters) {
       for (let feet of [{ x: 48, y: 250 }, { x: 912, y: 566 }]) {
