@@ -150,7 +150,7 @@ dialog li { margin-bottom: 10px; }
 }
 #player-face { width: 38px; }
 #you {
-  position: absolute; left: 50%; top: 26%; z-index: 1; width: 5.7%; padding: 0;
+  position: absolute; left: 50%; top: 26%; z-index: 1; width: 5.13%; padding: 0;
   border: 0; background: transparent; transform: translate(-50%, -100%);
 }
 #you:active { transform: translate(-50%, -98%); }
@@ -163,7 +163,7 @@ dialog li { margin-bottom: 10px; }
   position: absolute; left: 50%; bottom: 103%; transform: translateX(-50%);
   background: var(--shadow); border: 2px solid var(--gold); border-radius: 6px;
   color: #fff7da; font: clamp(15px, 1.6vw, 22px)/1 var(--pixel); padding: 1px 7px 2px;
-  white-space: nowrap; max-width: 11ch; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; max-width: 13ch; overflow: hidden; text-overflow: ellipsis;
 }
 
 /* Character creator */

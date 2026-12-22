@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { characters } from '../brain/characters.js';
 import { createBrain, emptyData } from '../brain/brain.js';
 import { askFake } from '../brain/ai.js';
-import { character, options, shuffle } from './avatar.js';
+import { character, drawAvatar, options, shuffle } from './avatar.js';
 import { positionsAt, newConversations } from './town.js';
 
 test('a saved character keeps its name and look and rejects invalid choices', () => {
@@ -21,6 +21,28 @@ test('shuffling only changes appearance and always produces a valid look', () =>
   assert.deepEqual(next, character(next));
   assert.ok(Object.keys(options).some(k => next[k] !== initial[k]));
   assert.deepEqual(initial, character({ name: 'Jo' }));
+});
+
+test('every haircut, outfit and accessory fits the player pixel grid', () => {
+  let pixels;
+  const ctx = {
+    clearRect() { pixels = 0; },
+    fillRect(x, y, w, h) {
+      assert.match(this.fillStyle, /^(#[\da-f]{6}|rgb\(\d+,\d+,\d+\))$/i);
+      assert.ok(w === h && x % w === 0 && y % h === 0);
+      assert.ok(x >= 0 && x + w <= canvas.width && y >= 0 && y + h <= canvas.height);
+      pixels++;
+    },
+  };
+  const canvas = { width: 80, height: 116, getContext: () => ctx };
+  for (const hair of options.hair.keys()) {
+    for (const outfit of options.outfit.keys()) {
+      for (const accessory of options.accessory.keys()) {
+        drawAvatar(canvas, character({ hair, outfit, accessory }));
+        assert.ok(pixels > 0);
+      }
+    }
+  }
 });
 
 test('all nine residents move and keep their feet on the paths', () => {

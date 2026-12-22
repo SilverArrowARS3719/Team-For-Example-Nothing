@@ -34,7 +34,7 @@
         <div id="map" aria-label="Hawker centre, MRT, void deck and school. Choose a neighbour here or from the portrait buttons.">
           <button type="button" id="you" aria-label="Edit your character on the map" hidden>
             <span id="name-tag"></span>
-            <canvas id="player-sprite" width="64" height="88" aria-hidden="true"></canvas>
+            <canvas id="player-sprite" width="80" height="116" aria-hidden="true"></canvas>
           </button>
           <div id="marker" hidden></div>
           <div id="speeches" aria-live="polite"></div>
@@ -65,7 +65,7 @@
         <div class="identity">
           <input id="player" name="player" maxlength="30" value="Sam" placeholder="Enter your name" required>
           <button id="edit-look" type="button" aria-label="Edit character" hidden>
-            <canvas id="player-face" width="64" height="54" aria-hidden="true"></canvas>Edit
+            <canvas id="player-face" width="80" height="68" aria-hidden="true"></canvas>Edit
           </button>
         </div>
         <label for="rumour">Your rumour <span id="count">0/200</span></label>
@@ -99,7 +99,7 @@
       </div>
       <div class="customise">
         <div class="character">
-          <div class="stage"><canvas id="preview" width="64" height="88" role="img"></canvas></div>
+          <div class="stage"><canvas id="preview" width="80" height="116" role="img"></canvas></div>
           <label for="avatar-name">Your name</label>
           <input id="avatar-name" placeholder="Enter your name" maxlength="30" pattern=".*\S.*" title="Choose a name with at least one non-space character" required>
         </div>
