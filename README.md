@@ -1,1 +1,41 @@
-# Team-For-Example-Nothing
+# Living Singapore
+
+A small pixel-art neighbourhood of AI characters. Whisper a rumour to one of them and watch it spread, twist and make the news.
+
+- `brain/`: the AI brain (this server)
+- The map and walking characters (Phaser) talk to it over HTTP
+
+## Run the brain
+
+Needs Node 22.9 or newer.
+
+```sh
+cd brain
+npm install
+npm run fake   # offline fake AI, no keys needed
+npm test
+```
+
+For the real AI: `cp .env.example .env`, fill in `OPENAI_API_KEY`, then `npm start`.
+To keep memories between restarts, run `schema.sql` in the Supabase SQL editor and fill in both Supabase values. Use a secret key, and keep it out of the Phaser code.
+
+## API for the map
+
+Base URL: `http://localhost:3001`
+
+| Call | When | Body |
+| --- | --- | --- |
+| `POST /positions` | Every 1 to 5 seconds, from **one** host browser | `{"mei": {"x": 100, "y": 80}, "lim": {"x": 120, "y": 80}}` |
+| `POST /whisper` | A player whispers to a character | `{"player": "Sam", "characterId": "mei", "text": "The MRT is closing"}` |
+| `GET /state` | Every second or so, from every browser | none |
+
+Send every character's position in pixels each time. Characters within 64 pixels can chat, and chats stop 15 seconds after positions stop arriving. The timing and distance settings are at the top of `brain/brain.js`.
+
+`/whisper` returns `rumourId`, `trust` (0 to 10) and `mood`. `/state` returns:
+
+- `characters`: `id`, `name`, `mood`
+- `rumours`: `player`, `text`, `heard`, `believers`, and `headline` (`null` until 6 characters believe it)
+- `spread`: who told whom (`from_id` is `null` for the player), with `text`, `x`, `y` and `created_at`; use it for the heatmap and the family tree
+- `conversations`: the last 20, each with an increasing `id` and `dialogue` lines (`who`, `line`) for speech bubbles; show only ids you have not seen
+
+Character ids: `lim`, `mei`, `ravi`, `raj`, `siti`, `tan`, `jiahui`, `ahmad`, `wei`.
